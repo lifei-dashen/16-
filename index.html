@@ -1,0 +1,1640 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>16型人格·心智阶位进化系统 (最终修正版)</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        /* =========================================
+           1. 黑金极简风格 (保留你喜欢的)
+           ========================================= */
+        :root {
+            --black: #111111;
+            --gray-bg: #F7F7F7;
+            --white: #FFFFFF;
+            --border: #E0E0E0;
+            
+            /* 动态变量 (由JS控制人格色相，仅点缀) */
+            --hue: 0; 
+            --accent: #111; 
+            
+            --text-main: #111111;
+            --text-sub: #666666;
+            --radius: 20px;
+            --shadow: 0 8px 30px rgba(0,0,0,0.06);
+        }
+
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        
+        body {
+            margin: 0; padding: 0;
+            background-color: var(--gray-bg);
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", sans-serif;
+            color: var(--text-main);
+            line-height: 1.6;
+            height: 100vh; overflow: hidden;
+        }
+
+        #app {
+            width: 100%; height: 100%;
+            max-width: 480px; margin: 0 auto;
+            position: relative; background: #fff;
+            overflow: hidden;
+        }
+
+        /* 视图容器 */
+        .view {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            padding: 0; /* 首页全屏，内部padding自己控制 */
+            opacity: 0; pointer-events: none;
+            transform: translateX(20px);
+            transition: all 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+            overflow-y: auto; z-index: 1; background: #fff;
+        }
+        .view.active { opacity: 1; pointer-events: auto; transform: translateX(0); z-index: 10; }
+
+        /* 内容容器 */
+        .content-pad { padding: 24px 24px 100px 24px; }
+
+        /* 通用卡片 */
+        .card {
+            background: #FFFFFF; border-radius: var(--radius);
+            padding: 24px; margin-bottom: 20px; 
+            box-shadow: var(--shadow);
+            border: 1px solid rgba(0,0,0,0.03);
+        }
+
+        .sec-header {
+            display: flex; align-items: center; margin-bottom: 20px;
+            padding-bottom: 12px; border-bottom: 1px solid rgba(0,0,0,0.06);
+        }
+        .sec-icon { font-size: 20px; margin-right: 10px; }
+        .sec-title { font-size: 18px; font-weight: 800; color: #000; letter-spacing: -0.5px; }
+
+        /* 黑色按钮 */
+        .btn-black {
+            background: #000; color: #fff; width: 100%; padding: 18px;
+            border: none; border-radius: 50px; font-size: 16px; font-weight: 600;
+            cursor: pointer; transition: transform 0.1s;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+        }
+        .btn-black:active { transform: scale(0.97); }
+        
+        .btn-outline {
+            background: #fff; color: #000; width: 100%; padding: 16px;
+            border: 1px solid #E5E5E5; border-radius: 50px; font-size: 15px; font-weight: 600;
+            cursor: pointer;
+        }
+
+        /* =========================================
+           1. 首页 (保持不变)
+           ========================================= */
+        .home-hero { padding: 60px 24px 40px; text-align: center; }
+        .home-logo {
+            width: 80px; height: 80px; background: #000; color: #fff;
+            border-radius: 24px; display: flex; align-items: center; justify-content: center;
+            font-size: 40px; margin: 0 auto 24px;
+        }
+        .home-title { font-size: 32px; font-weight: 900; margin-bottom: 16px; line-height: 1.2; }
+        .home-desc { font-size: 15px; color: #666; max-width: 300px; margin: 0 auto; }
+
+        .feature-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 0 24px 40px; }
+        .f-box { background: #F9F9F9; padding: 16px; border-radius: 16px; text-align: center; }
+        .f-txt { font-weight: 700; font-size: 13px; display: block; margin-top: 8px; }
+
+        /* =========================================
+           2. 答题页 (重构：经典布局)
+           ========================================= */
+        /* 顶部进度区 */
+        .quiz-top {
+            padding: 20px 24px; background: #fff; position: sticky; top: 0; z-index: 50;
+            border-bottom: 1px solid #f5f5f5;
+        }
+        .progress-info {
+            display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;
+        }
+        .q-counter { font-size: 14px; font-weight: 700; color: #000; }
+        .q-total { color: #999; font-weight: 400; }
+        
+        .p-track { width: 100%; height: 6px; background: #F0F0F0; border-radius: 3px; overflow: hidden; }
+        .p-fill { height: 100%; background: #000; width: 0%; border-radius: 3px; transition: width 0.3s ease; }
+
+        /* 题目区 */
+        .quiz-body { padding: 30px 24px; }
+        .q-card-text { 
+            font-size: 22px; font-weight: 700; color: #111; line-height: 1.4; 
+            margin-bottom: 40px; min-height: 60px;
+        }
+
+        /* 选项区 */
+        .opt-btn {
+            width: 100%; padding: 20px; margin-bottom: 16px;
+            background: #fff; border: 2px solid #F2F2F7; border-radius: 16px;
+            text-align: left; font-size: 16px; font-weight: 500; color: #333;
+            transition: all 0.15s; cursor: pointer; position: relative;
+        }
+        .opt-btn:active { transform: scale(0.98); }
+        .opt-btn.selected { border-color: #000; background: #000; color: #fff; }
+
+        .nav-area { padding: 0 24px; margin-top: 20px; display: flex; justify-content: center; }
+        .btn-prev { color: #999; font-size: 14px; text-decoration: underline; cursor: pointer; }
+
+        /* =========================================
+           3. 结果页 (逻辑修复 + 4段位)
+           ========================================= */
+        #view-result { background-color: #FAFAFA; transition: background 0.6s; }
+        
+        /* 3.1 头部卡片 */
+        .res-hero {
+            background: #111; color: #fff; border-radius: 24px; padding: 40px 24px;
+            text-align: center; position: relative; overflow: hidden;
+            margin-bottom: 24px; box-shadow: 0 20px 40px rgba(0,0,0,0.15);
+        }
+        /* 动态光效 */
+        .res-glow {
+            position: absolute; top: -50%; left: -50%; width: 200%; height: 200%;
+            background: radial-gradient(circle, rgba(255,255,255,0.1), transparent 60%);
+            animation: rotate 30s linear infinite;
+        }
+        @keyframes rotate { from {transform: rotate(0deg);} to {transform: rotate(360deg);} }
+
+        .res-content { position: relative; z-index: 2; }
+        .total-val { font-size: 80px; font-weight: 900; line-height: 1; letter-spacing: -3px; margin: 10px 0; }
+        .total-label { font-size: 12px; letter-spacing: 2px; text-transform: uppercase; opacity: 0.7; }
+        
+        .type-badge {
+            display: inline-block; padding: 6px 16px; border-radius: 20px;
+            background: rgba(255,255,255,0.2); backdrop-filter: blur(5px);
+            font-size: 16px; font-weight: 700; margin-bottom: 30px;
+        }
+
+/* --- [CSS替换开始] 4段位能量块样式 --- */
+        .gauge-wrap {
+            margin-top: 25px; 
+            padding: 0 5px; 
+            width: 100%;
+        }
+        
+        /* 轨道：使用 Flex 布局自动分 4 等份，中间有间距 */
+        .gauge-track {
+            display: flex;
+            gap: 6px; /* 区块之间的间隙 */
+            height: 8px;
+            width: 100%;
+        }
+        
+        /* 单个区块：默认半透明 */
+        .gauge-seg {
+            flex: 1; /* 自动平分宽度 */
+            background: rgba(255, 255, 255, 0.2); 
+            border-radius: 4px;
+            transition: all 0.3s ease;
+        }
+        
+        /* 激活状态：纯白高亮 + 发光 */
+        .gauge-seg.active {
+            background: #FFFFFF;
+            box-shadow: 0 0 12px rgba(255, 255, 255, 0.9);
+            transform: scaleY(1.2); /* 稍微变高一点，强调当前状态 */
+        }
+
+        /* 标签文字对齐 */
+        .gauge-labels {
+            display: flex; 
+            justify-content: space-between; 
+            margin-top: 12px;
+            width: 100%;
+        }
+        
+        .g-item {
+            flex: 1; /* 也是4等分 */
+            text-align: center;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        
+        .g-name { 
+            font-size: 11px; 
+            font-weight: 700; 
+            margin-bottom: 2px; 
+        }
+        
+        .g-range { 
+            font-size: 9px; 
+            opacity: 0.6; 
+            font-family: monospace; 
+        }
+        /* --- [CSS替换结束] --- */
+
+        /* 3.2 诊断卡片 (左侧边框变色) */
+        .diag-card { border-left: 5px solid #000; }
+        .diag-badge { background: #000; color: #fff; padding: 4px 10px; border-radius: 4px; font-size: 12px; font-weight: 700; vertical-align: middle; margin-right: 8px; }
+        .diag-text { font-size: 15px; color: #333; line-height: 1.8; text-align: justify; margin-top: 12px; }
+        
+        .loop-box { background: #F8F8F8; padding: 15px; border-radius: 12px; margin-top: 15px; }
+        .loop-head { font-weight: 800; font-size: 13px; display: block; margin-bottom: 5px; }
+
+        /* 3.3 雷达图 (居中) */
+        .radar-center { display: flex; flex-direction: column; align-items: center; width: 100%; }
+        canvas#radarCanvas { width: 260px; height: 260px; margin-bottom: 20px; }
+        .stat-row { display: flex; align-items: center; margin-bottom: 10px; font-size: 13px; width: 100%; }
+        .stat-name { width: 70px; font-weight: 700; color: #666; }
+        .stat-bar { flex: 1; height: 6px; background: #eee; border-radius: 3px; margin: 0 15px; }
+        .stat-fill { height: 100%; background: #000; width: 0; transition: width 1s; } /* 颜色由JS覆盖 */
+        .stat-num { width: 30px; text-align: right; font-weight: 700; }
+
+        /* 3.4 灵魂伴侣 */
+        .sm-item { margin-bottom: 15px; }
+        .sm-info { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 5px; }
+        .sm-bar { height: 8px; background: #eee; border-radius: 4px; overflow: hidden; }
+        .sm-fill { height: 100%; width: 0; background: linear-gradient(90deg, #FF9A9E, #FECFEF); transition: width 1s; }
+
+        /* 3.5 页脚操作 */
+        .result-footer {
+            margin-top: 30px; display: flex; gap: 15px;
+        }
+
+        /* 截图遮罩 */
+        #share-overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(0,0,0,0.9); z-index: 999; display: none;
+            flex-direction: column; align-items: center; justify-content: center; padding: 20px;
+        }
+        #share-img { max-width: 90%; max-height: 80vh; border-radius: 12px; }
+
+/* --- 补丁：评语框 (透明白色遮罩) --- */
+        .quote-box {
+            margin-top: 30px; 
+            padding: 15px 20px; 
+            /* 核心修改：改为白色半透明 (0.2透明度) */
+            background: rgba(255, 255, 255, 0.2); 
+            border-radius: 12px; 
+            /* 边框也调亮一点 */
+            border: 1px solid rgba(255, 255, 255, 0.3); 
+            font-size: 14px; 
+            font-style: italic; 
+            line-height: 1.6;
+            /* 文字保持纯白，加一点阴影防止和白色背景混在一起 */
+            color: #FFFFFF; 
+            text-shadow: 0 1px 2px rgba(0,0,0,0.1);
+            text-align: center;
+            max-width: 90%; 
+            margin-left: auto;
+            margin-right: auto;
+            /* 增加磨砂玻璃质感 */
+            backdrop-filter: blur(5px);
+            -webkit-backdrop-filter: blur(5px);
+        }
+
+/* --- 修复进化清单排版 (覆盖旧样式) --- */
+    .act-item {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: flex-start !important;
+        background: #FAFAFA;
+        padding: 18px;
+        border-radius: 16px;
+        margin-bottom: 12px;
+        border: 1px solid #EFEFEF;
+    }
+    .act-idx {
+        font-size: 28px; /* 数字加大 */
+        font-weight: 900;
+        line-height: 1;
+        margin-right: 16px;
+        min-width: 30px;
+        text-align: center;
+        /* 核心修复：让数字往下沉一点，和右边文字对齐 */
+        transform: translateY(2px);
+    }
+    .act-content h4 {
+        margin: 0 0 4px 0;
+        font-size: 15px;
+        font-weight: 700;
+        color: #111;
+        line-height: 1.3;
+    }
+    .act-content p {
+        margin: 0;
+        font-size: 13px;
+        color: #666;
+        line-height: 1.5;
+    }
+
+/* --- [新增] 兑换码页面样式 --- */
+        .gate-input {
+            width: 100%; padding: 20px;
+            font-size: 18px; text-align: center; letter-spacing: 2px;
+            border: 2px solid #EEE; border-radius: 16px;
+            margin-bottom: 15px; outline: none; transition: all 0.3s;
+            background: #FAFAFA; color: #000; font-weight: 700;
+        }
+        .gate-input:focus { border-color: #000; background: #fff; }
+        .gate-input::placeholder { color: #CCC; font-weight: 400; letter-spacing: 0; }
+        
+        .error-msg { 
+            color: #ff4757; font-size: 13px; text-align: center; 
+            margin-bottom: 20px; display: none; 
+        }
+        
+        /* 错误时的抖动动画 */
+        .shake { animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both; }
+        @keyframes shake { 
+            10%, 90% { transform: translate3d(-1px, 0, 0); } 
+            20%, 80% { transform: translate3d(2px, 0, 0); } 
+            30%, 50%, 70% { transform: translate3d(-4px, 0, 0); } 
+            40%, 60% { transform: translate3d(4px, 0, 0); } 
+        }
+
+    </style>
+</head>
+<body>
+
+<div id="app">
+
+    <div id="view-home" class="view active">
+        <div class="home-hero">
+            <div class="home-logo">🧬</div>
+            <h1 class="home-title">16型人格·心智阶位<br>进化系统</h1>
+            <p class="home-desc">不只是MBTI测试，更是灵魂的GPS地图。<br>精准定位：未觉醒 / 低阶 / 中阶 / 高阶</p>
+        </div>
+
+        <div class="feature-grid">
+            <div class="f-box"><span style="font-size:24px">📊</span><span class="f-txt">五维能量图谱</span></div>
+            <div class="f-box"><span style="font-size:24px">❤️</span><span class="f-txt">灵魂伴侣匹配</span></div>
+            <div class="f-box"><span style="font-size:24px">💊</span><span class="f-txt">深度进阶处方</span></div>
+            <div class="f-box"><span style="font-size:24px">🚀</span><span class="f-txt">进化行动清单</span></div>
+        </div>
+
+        <div style="padding: 0 24px;">
+            <button class="btn-black" onclick="App.goToGate()">开始深度测评</button>
+        </div>
+    </div>
+
+<div id="view-gate" class="view">
+        <div class="home-hero">
+            <div class="home-logo" style="background:#F5F5F5; color:#000;">🔐</div>
+            <h2 class="home-title" style="font-size:26px;">请输入访问口令</h2>
+            <p class="home-desc">本测评为高阶深度内容，需解锁后方可进入。<br>请在下方输入您的兑换码。</p>
+        </div>
+        <div style="padding: 0 30px;">
+            <input type="text" id="access-code" class="gate-input" placeholder="输入兑换码" />
+            <div id="gate-error" class="error-msg">兑换码无效或已过期，请重试</div>
+            <button class="btn-black" onclick="App.checkCode()">立即解锁</button>
+            <div style="text-align:center; margin-top:20px;">
+                <button class="btn-outline" style="border:none; color:#999; font-size:13px;" onclick="App.switchView('view-home')">返回首页</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-quiz" class="view" style="padding:0;">
+     <div class="quiz-top">
+            <div class="progress-info">
+                <span class="q-counter">Question</span>
+                
+                <span class="q-total"><span id="q-curr">1</span> / <span id="q-total">10</span></span>
+            </div>
+            <div class="p-track"><div id="p-bar" class="p-fill"></div></div>
+        </div>
+
+        <div class="quiz-body">
+            <div id="q-text" class="q-card-text">题目加载中...</div>
+            <div id="opts-box"></div>
+            
+            <div class="nav-area">
+                <span id="btn-prev" class="btn-prev" onclick="App.prevQ()" style="display:none; color:#999; text-decoration:underline; cursor:pointer;">返回上一题</span>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-loading" class="view" style="display:flex; flex-direction:column; justify-content:center; align-items:center;">
+        <div style="font-size:50px; animation:pulse 1s infinite;">🔮</div>
+        <h3 style="margin-top:20px;">正在构建灵魂图谱...</h3>
+    </div>
+
+    <div id="view-result" class="view">
+        <div class="content-pad">
+            <div id="capture-area" style="background-color:#FAFAFA; padding:20px; margin:-20px;">
+                
+                <div class="res-hero" id="res-bg">
+                    <div class="res-glow"></div>
+                    <div class="res-content">
+                        <div class="total-label">总能量值(TOTALSCORE)</div>
+                        <div class="total-val" id="res-score">0</div>
+                        
+                        <div class="type-badge">
+                            <span id="res-level">--</span>
+                            <span style="opacity:0.5; margin:0 8px;">|</span>
+                            <span id="res-type">--</span>
+                        </div>
+
+                       <div class="gauge-wrap">
+                        <div class="gauge-track">
+                            <div id="seg-0" class="gauge-seg"></div>
+                            <div id="seg-1" class="gauge-seg"></div>
+                            <div id="seg-2" class="gauge-seg"></div>
+                            <div id="seg-3" class="gauge-seg"></div>
+                        </div>
+                        
+                 <div class="gauge-labels">
+                            <div class="g-item"><span class="g-name">未觉醒</span><span class="g-range">60-79</span></div>
+                            <div class="g-item"><span class="g-name">低阶</span><span class="g-range">80-119</span></div>
+                            <div class="g-item"><span class="g-name">中阶</span><span class="g-range">120-159</span></div>
+                            <div class="g-item"><span class="g-name">高阶</span><span class="g-range">160-200</span></div>
+                        </div>
+                    </div>
+
+                        <div class="quote-box" id="res-quote"></div>
+                    </div>
+                </div>
+
+                <div class="card diag-card" id="diag-card-border">
+                    <div class="sec-header" style="border:none; margin-bottom:5px;">
+                        <span class="sec-icon" style="color:var(--accent)">❤️</span><span class="sec-title">当前能量状态诊断</span>
+                    </div>
+                    <div>
+                        <span class="diag-badge" id="diag-badge" style="background:var(--accent)">--</span>
+                    </div>
+                    <div class="diag-text" id="diag-text"></div>
+                    
+                    <div class="loop-box">
+                        <span class="loop-head" id="loop-title" style="color:var(--accent)"></span>
+                        <div class="loop-body" id="loop-text"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-header">
+                        <span class="sec-icon" style="color:var(--accent)">📊</span><span class="sec-title">阶位能量维度图谱</span>
+                    </div>
+                    <div class="radar-center">
+                        <canvas id="radarCanvas"></canvas>
+                        <div class="stat-list" id="stat-list" style="width:100%"></div>
+                    </div>
+                    <div style="font-size:13px; color:#666; background:#F5F5F5; padding:10px; border-radius:8px; margin-top:20px; text-align:center;">
+                        <span id="radar-comment"></span>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-header">
+                        <span class="sec-icon" style="color:var(--accent)">🌗</span><span class="sec-title">人格深度解析</span>
+                    </div>
+                    <div style="background:#F9F9F9; padding:16px; border-radius:12px; border-left:3px solid #F1C40F; margin-bottom:15px;">
+                        <div style="font-size:12px; font-weight:800; color:#F1C40F; margin-bottom:6px;">🌟 HIGH-LIGHT (天赋)</div>
+                        <div style="font-size:14px; text-align:justify; color:#333;" id="txt-light"></div>
+                    </div>
+                    <div style="background:#F9F9F9; padding:16px; border-radius:12px; border-left:3px solid #2C3E50;">
+                        <div style="font-size:12px; font-weight:800; color:#2C3E50; margin-bottom:6px;">🌑 SHADOW (盲区)</div>
+                        <div style="font-size:14px; text-align:justify; color:#333;" id="txt-shadow"></div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-header">
+                        <span class="sec-icon" style="color:var(--accent)">🧭</span><span class="sec-title">人生罗盘</span>
+                    </div>
+                    <div style="font-size:12px; font-weight:700; color:#999; margin-bottom:10px;">💼 天赋职业方向</div>
+                    <div id="career-box" style="display:flex; flex-wrap:wrap; gap:8px; margin-bottom:25px;"></div>
+                    
+                    <div style="font-size:12px; font-weight:700; color:#999; margin-bottom:10px;">❤️ 灵魂伴侣契合度</div>
+                    <div id="soulmate-box"></div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-header">
+                        <span class="sec-icon" style="color:var(--accent)">💊</span><span class="sec-title">深度进阶处方</span>
+                    </div>
+                    <div style="font-size:14px; line-height:1.8; white-space:pre-line;" id="txt-rx"></div>
+                </div>
+
+                <div class="card">
+                    <div class="sec-header">
+                        <span class="sec-icon" style="color:var(--accent)">🚀</span><span class="sec-title">进化行动清单</span>
+                    </div>
+                    <div id="action-box"></div>
+                </div>
+
+            </div> <div class="result-footer">
+                <button class="btn-outline" onclick="location.reload()">重新测试</button>
+                <button class="btn-black" onclick="App.genPoster()">保存结果海报</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="share-overlay" onclick="this.style.display='none'">
+        <img id="share-img" src="">
+        <div style="color:white; margin-top:15px;">长按图片保存</div>
+    </div>
+
+</div>
+
+<script>
+// 数据库修复：补全所有段位，防止回退逻辑错误
+const Database = {
+    // ================== 分析家 (NT - 紫色系) ==================
+    INTJ: {
+        hue: 260, color: "#6c5ce7",
+        quote: "不仅是预见未来，更是亲手构建未来。你是系统的缔造者。",
+        careers: ["战略顾问", "系统架构师", "投资总监", "幕后操盘手"],
+        soulmates: [{t:"ENFP", p:98}, {t:"ENTP", p:92}],
+        levels: {
+            0: { 
+                state: "傲慢的孤岛", 
+                desc: "你处于未觉醒状态，深陷 Ni-Fi 循环。你对周围人的平庸感到难以忍受的愤怒，认为只有自己掌握着真理。你切断了与外界的情感链接，活在被害妄想和自我神化的闭环中。", 
+                loopName:"Ni-Fi 封闭死循环", loopDesc:"你的大脑切断了与客观世界（Te）的连接。你完全活在自己的大脑皮层里，用主观的直觉（Ni）去喂养受伤的情感（Fi）。这导致你对外界产生严重的被害妄想，认为所有人都是庸俗且充满敌意的，从而陷入一种‘高智商的自我囚禁’。", 
+                light:"你拥有上帝般的俯瞰视角，能瞬间洞穿时间的迷雾，在混乱的信息中精准抓取事物发展的终局。这种直觉不是魔法，而是你大脑极速运算的本能。", 
+                shadow:"由于过度自负而导致的自我封闭。你将他人的情感视为‘低效的噪音’加以屏蔽，最终陷入众叛亲离的孤独，活成了一座无人能懂的孤岛。", 
+                rx:"你的智力是堡垒，但现在成了监狱。真正的智慧不是证明别人是错的，而是即使在混乱中也能拿到结果。走出大脑，去真实世界里碰壁，数据比你的想象更真实。", 
+                actions:[{t:"打破完美",d:"故意做一件拙劣的小事（如画个丑画），并允许它存在，练习接纳不完美。"}, {t:"降维沟通",d:"每天和一个你认为‘平庸’的人聊5分钟家常，尝试理解他的逻辑。"}] 
+            },
+            1: { 
+                state: "冷酷执行者", 
+                desc: "你处于低阶状态。你学会了利用规则，但驱动力是功利和优越感。你像操纵棋子一样操纵他人，高效但冷血。你赢了世界，却输了人心。", 
+                loopName:"Te 暴政", loopDesc:"为了防御内心的脆弱，你过度依赖 Te 功能，试图暴力控制一切变量。你将‘效率’奉为唯一神祗，而将‘情感’视为系统BUG加以清除。这种机械化的心理运作机制，让你赢了事情，却输了‘人’。", 
+                light:"外科手术般的执行效率。你能在极度混乱的局势中迅速建立秩序，像冷酷的机器一样清除所有障碍，直达目标。", 
+                shadow:"情感无能。当面临非逻辑的情感冲突时，你会显得手足无措甚至冷酷无情。你赢了辩论，却输掉了关系，最后发现无人愿为你卖命。", 
+                rx:"理解‘人’也是复杂系统中最关键的变量。甚至可以说，搞不定人，你的系统就永远有漏洞。尝试去理解一个人的‘非理性’行为背后的逻辑。", 
+                actions:[{t:"表达感谢",d:"每天真诚感谢一个人，看着他的眼睛，不带任何目的地赞美他。"}, {t:"利他服务",d:"做一件无法带来直接收益的善事（如捡垃圾），培养慈悲心。"}] 
+            },
+            2: { 
+                state: "深谋远虑的军师", 
+                desc: "中阶觉醒。你学会了与现实妥协，追求‘可行性’而非绝对纯粹。你开始理解人性的复杂，懂得将宏大愿景拆解为别人能听懂的语言。", 
+                loopName:"Se 劣势觉醒", loopDesc:"你开始接纳你的劣势功能 Se。你不再厌恶当下的琐碎和物质享受，而是学会了让宏大的愿景（Ni）在现实的土壤（Se）中落地生根。你的思维模型终于有了‘脚’，可以行走了。", 
+                light:"将抽象的宏大蓝图转化为可落地的现实步骤。你是真正的幕后操盘手，不仅能看到未来，还能画出通往未来的施工图。", 
+                shadow:"偶尔陷入深刻的虚无主义。看透了世间规律后，容易觉得万物皆无意义，从而失去行动的动力。", 
+                rx:"从追求‘赢’升级为追求‘共赢’。一个人的算力是有限的，你的愿景需要更多人来共同承载。去寻找那些能补足你短板的盟友。", 
+                actions:[{t:"无用之用",d:"培养一个完全‘不功利’的爱好（如园艺、发呆），滋养枯竭的右脑。"}, {t:"知识传承",d:"收一个徒弟，毫无保留地传授你的思维模型，体验传承的快乐。"}] 
+            },
+            3: { 
+                state: "全知贤者", 
+                desc: "高阶神性状态。智慧与慈悲在你身上完美融合。你不再需要证明自己正确，因为你已经看见了终局。你致力于推动人类文明的微小进步。", 
+                loopName:"全维整合", loopDesc:"你的四大认知功能（Ni-Te-Fi-Se）不再打架，而是像交响乐团一样协同运作。你既有出世的智慧，又有入世的手段；既有雷霆手段，又有菩萨心肠。这是心理能量的最高级平衡。", 
+                light:"时代的先知与引路人。你拥有跨越周期的洞察力，你的每一个决策都在为十年甚至百年后的世界铺路。", 
+                shadow:"高处不胜寒的孤独感，以及对凡俗世界的悲悯性疏离。你太清醒了，以至于很难感受到凡人的快乐。", 
+                rx:"无为而无不为。你的思想遗产将比你的生命更长久。现在的任务不是做事，而是‘布道’，让智慧流动起来。", 
+                actions:[{t:"著书立说",d:"将你的智慧系统化输出给后世，留下思想的火种。"}, {t:"归隐山林",d:"回归本源，通过冥想连接宇宙意识，获得终极的平静。"}] 
+            }
+        }
+    },
+    INTP: {
+        hue: 250, color: "#a29bfe",
+        quote: "在逻辑的迷宫里，你是唯一持有地图的人。真理是你的信仰。",
+        careers: ["前沿科学家", "算法工程师", "哲学家", "数学家"],
+        soulmates: [{t:"ENTJ", p:96}, {t:"ESTJ", p:88}],
+        levels: {
+            0: { 
+                state: "虚无的死宅", 
+                desc: "未觉醒，卡在 Ti-Si 循环。你对现实生活表现出无能和逃避，死抠逻辑细节，却对房间的混乱视而不见。沉迷理论推演，用智力优越感掩饰社交恐惧。", 
+                loopName:"Ti-Si 停滞", loopDesc:"你的思维陷入了死循环：不断用过去的经验数据（Si）来自我设限，拒绝新信息（Ne）的进入。你在脑子里构建了完美的逻辑大厦，但在现实中连门都不敢出，陷入了‘为了不犯错而什么都不做’的瘫痪状态。", 
+                light:"纯粹的逻辑构建能力。你的大脑是一台精密的超级计算机，能瞬间发现所有系统中最微小的BUG。", 
+                shadow:"存在主义危机。你容易陷入‘一切都没有意义’的虚无泥潭，因为想得太多而导致彻底躺平，生活机能退化。", 
+                rx:"思考如果不能转化为行动，就是大脑的自慰。先动起来，哪怕是错的，因为错误也是一种数据。你需要物理世界的反馈来校准你的逻辑。", 
+                actions:[{t:"物理秩序",d:"彻底打扫一次房间，扔掉10样东西，恢复对物理世界的掌控感。"}, {t:"强制社交",d:"去人多的地方待1小时，仅仅是观察人类，不带评判地记录。"}] 
+            },
+            1: { 
+                state: "杠精辩手", 
+                desc: "低阶状态。你为了反驳而反驳，把每一次对话都变成逻辑纠错现场。你享受智力碾压的快感，却没有任何实际产出。眼高手低。", 
+                loopName:"Fe 劣势爆发", loopDesc:"当压力击穿防线，你最不擅长的 Fe 功能会发生暴走。平时极其理性的你，突然变得情绪化、敏感且易怒。你开始过分在意别人的看法，甚至会用激烈的情绪发泄来博取关注，像个失控的孩子。", 
+                light:"解构一切虚伪和逻辑漏洞的能力。任何包装华丽的谎言，在你面前都像没穿衣服一样可笑。", 
+                shadow:"破坏性强，建设性弱。你能指出一万个问题，却提不出一个可行的方案，导致周围人对你敬而远之。", 
+                rx:"这个世界不缺观点，缺的是作品。别只产出逻辑，去产出具体的成果。当你想反驳时，停下来问自己：‘这有建设性吗？’", 
+                actions:[{t:"项目闭环",d:"完整做完一件小事（如拼好一个乐高），不烂尾，体验完成的快感。"}, {t:"忍住不杠",d:"听到错误观点时，深呼吸，微笑并保持沉默，练习包容。"}] 
+            },
+            2: { 
+                state: "逻辑大师", 
+                desc: "中阶觉醒。你能将极其复杂的概念简化为优雅的模型。你开始尝试理解他人的情感需求，不再把情绪视为‘BUG’，而是视为‘特性’。", 
+                loopName:"Ne 探索觉醒", loopDesc:"辅助功能 Ne 终于被激活。你的思维不再向内坍缩，而是向外爆炸。你开始拥抱不确定性，享受探索未知的乐趣，允许逻辑模型存在‘灰度’。你从一个‘死板的逻辑机器’进化成了‘灵活的创意大师’。", 
+                light:"真理的挖掘者。你能从混沌的信息中提取出清晰的法则，建立起令人惊叹的思维宫殿。", 
+                shadow:"执行力偶尔掉线。你容易迷失在可能性的海洋中，因为太享受思考过程而忘记了输出结果。", 
+                rx:"寻找能在现实落地的支点。你需要一个强有力的执行者伙伴（如ENTJ或ESTJ），让他们帮你把天才的想法变成现实。", 
+                actions:[{t:"加入团队",d:"寻找互补的伙伴，告诉他你的想法，让他监督你落地。"}, {t:"温情表达",d:"给重要的人送个礼物，不讲道理，只讲感情。"}] 
+            },
+            3: { 
+                state: "宇宙解码者", 
+                desc: "高阶神性状态。你看透了世间规律，像孩子一样保持好奇，像长者一样通透。你不再执着于逻辑的对错，而是看到了万物的关联。", 
+                loopName:"知行合一", loopDesc:"你不再将情感视为逻辑的对立面，而是理解了情感也是一种高维逻辑。你不仅能解构宇宙的真理，更能理解人性的温度。你的智慧不再冰冷，而是带有慈悲的暖意。", 
+                light:"人类的大脑。你拥有解释宇宙终极规律的智慧，你的思想能启发一个时代，成为后世的灯塔。", 
+                shadow:"对尘世生活的极度淡漠。你可能活在纯粹的精神世界里，显得不近人情，像个外星观察者。", 
+                rx:"去点亮更多求知者，成为思想的灯塔。你的存在就是为了告诉世界：真理是美的，思考是神圣的。", 
+                actions:[{t:"开源智慧",d:"无偿分享你的知识体系，写博客或做视频，不求回报。"}, {t:"享受当下",d:"感受风的流动，看一朵花开，活在此时此刻的物理世界。"}] 
+            }
+        }
+    },
+    ENTJ: {
+        hue: 270, color: "#8e44ad",
+        quote: "如果前面没有路，你就踏平荆棘开出一条路。你是天生的帝王。",
+        careers: ["CEO", "创业家", "管理咨询", "政治领袖"],
+        soulmates: [{t:"INTP", p:95}, {t:"INFP", p:85}],
+        levels: {
+            0: { 
+                state: "暴君独裁者", 
+                desc: "未觉醒，Te-Se 蛮干。急功近利，沉迷于感官享乐和权力的虚荣。听不进反对意见，像一辆失控的坦克，碾碎了别人的自尊，也透支了自己的身体。", 
+                loopName:"Te-Se 短视", loopDesc:"你跳过了深层思考（Ni），直接用行动（Te）去追逐感官欲望（Se）。你变得急功近利，像一头失去方向的公牛，沉迷于短期的征服快感和权力虚荣，却忘了最初为什么要出发。", 
+                light:"摧枯拉朽的统帅力。你拥有推平一切障碍的能量，任何困难在你面前都会因为恐惧而让路。", 
+                shadow:"对他人的无情碾压。你容易因为傲慢而众叛亲离，最终发现自己站在废墟之上，身边空无一人。", 
+                rx:"慢下来，这就是最快的方法。如果你跑错了方向，越努力越悲剧。学会‘示弱’，这不会削弱你的权威，反而会增加你的魅力。", 
+                actions:[{t:"强制冥想",d:"每天静坐10分钟，什么都不做，这对你来说比工作更难。"}, {t:"深层倾听",d:"别人说话时，在心里数3秒再回复，强迫自己不打断。"}] 
+            },
+            1: { 
+                state: "功利机器", 
+                desc: "低阶状态。效率至上，虽然能拿结果，但团队离心离德。你的内心极度空虚，只有工作没有生活，用忙碌来逃避情感的荒芜。", 
+                loopName:"Fi 情感盲点", loopDesc:"你极其高效，但内心荒芜。你压抑了所有的个人情感（Fi），把自己变成了一台不知疲倦的永动机。这种情感隔离让你感觉不到累，也感觉不到痛，直到身体或精神突然崩溃。", 
+                light:"超强的目标感。一旦你锁定了目标，就像热导导弹一样，不达目的誓不罢休。", 
+                shadow:"情感隔离与孤独。你活像一台没有温度的发动机，虽然马力强劲，但随时可能因为过热而报废。", 
+                rx:"承认脆弱也是一种力量。一个没有感情的领袖只是一个工头。试着去关心下属的生活，而不是只关心日报。", 
+                actions:[{t:"彻底休假",d:"断网一天，面对真实的自己，不处理任何工作邮件。"}, {t:"对话内心",d:"写日记，问自己：‘除了赢，我到底想要什么？’"}] 
+            },
+            2: { 
+                state: "领袖风范", 
+                desc: "中阶觉醒。你懂得赋能他人，不仅关注事，更关注人。你开始构建长期的愿景，而非短期的掠夺。你学会了耐心，懂得等待时机。", 
+                loopName:"Ni 深度觉醒", loopDesc:"你不再盲目冲锋，而是学会了‘谋定而后动’。辅助功能 Ni 让你能透过现象看本质，布局长远。你开始懂得‘慢就是快’的道理，从一个‘包工头’进化为真正的‘战略家’。", 
+                light:"变革的推动者。你能敏锐地察觉时代的风向，并带领群体穿越黑暗，抵达彼岸。", 
+                shadow:"偶尔的傲慢。你容易低估事情的难度，或者高估他人的执行力，导致落地偏差。", 
+                rx:"从‘控制’转向‘影响力’。最好的管理不是命令，而是激发他人的内驱力。做园丁，去灌溉，而不是做木匠去砍伐。", 
+                actions:[{t:"容错机制",d:"允许下属犯错，并帮他复盘，把错误变成团队的资产。"}, {t:"真诚赞美",d:"发自内心地夸奖一个人的特质，而不是他的业绩。"}] 
+            },
+            3: { 
+                state: "帝国缔造者", 
+                desc: "高阶神性状态。你的意志成为了众人的信仰。你不仅创造财富，更创造价值体系和文明。你的霸气转化为了一种慈悲的保护力。", 
+                loopName:"慈悲统御", loopDesc:"你的野心不再是为了征服，而是为了守护。你将个人的意志升华为群体的使命，用慈悲心驾驭统帅力。你建立的不再仅仅是商业帝国，而是能够造福众生的文明体系。", 
+                light:"时代的舵手。你能够改写历史进程，建立起一套自我运转的伟大系统，造福众生。", 
+                shadow:"为了大局可能不得不牺牲局部的悲剧性。你承担了常人无法想象的道德重负。", 
+                rx:"思考传承。你的精神如何薪火相传？真正的帝国不仅在于版图，更在于文化。去建立你的精神丰碑。", 
+                actions:[{t:"慈善事业",d:"用你的资源回馈社会，帮助弱势群体，积攒福报。"}, {t:"立言",d:"建立你的管理学说，将你的智慧编码成书。"}] 
+            }
+        }
+    },
+    ENTP: {
+        hue: 290, color: "#e056fd",
+        quote: "规则就是用来打破的，世界是你的游乐场。你是可能性的猎手。",
+        careers: ["创意总监", "脱口秀演员", "产品经理", "连续创业者"],
+        soulmates: [{t:"INFJ", p:99}, {t:"INTJ", p:90}],
+        levels: {
+            0: { 
+                state: "混乱破坏王", 
+                desc: "未觉醒，Ne-Fe 讨好循环。为了博取关注而恶作剧，毫无底线。脑子里有一万个点子，却从不落地一个。始乱终弃，承诺像放屁。", 
+                loopName:"Ne-Fe 虚伪", loopDesc:"你失去了逻辑内核（Ti），变成了一个为了博取关注而哗众取宠的小丑。Ne 的发散思维加上 Fe 的讨好倾向，让你不断许下空头支票，活在别人的掌声中，却彻底丢掉了真实的自我。", 
+                light:"无限的创意爆发力。你能瞬间把两个毫不相关的事物联系起来，想出一百种解决方案。", 
+                shadow:"极度不靠谱。你信用破产，身边的人都不敢把重要的事情交给你，因为知道你肯定会烂尾。", 
+                rx:"承诺是金。如果你做不到，就闭嘴。一个无法交付的人，才华一文不值。你需要给自己戴上‘紧箍咒’。", 
+                actions:[{t:"拒绝诱惑",d:"专注做完一件事，对其他99个好点子说‘不’。"}, {t:"物理扫除",d:"清理杂乱的房间，整理思绪，从物理秩序开始建立心理秩序。"}] 
+            },
+            1: { 
+                state: "投机分子", 
+                desc: "低阶状态。聪明反被聪明误，总想走捷径，看不起笨功夫。虽然有趣，但让人缺乏安全感。喜欢抬杠，把快乐建立在别人的痛苦之上。", 
+                loopName:"Si 劣势反噬", loopDesc:"平时最讨厌细节的你，突然被劣势功能 Si 反噬。你变得极度强迫症，纠结于身体的微小不适或过去的细枝末节。你变得保守、僵化、畏首畏尾，失去了往日的灵气。", 
+                light:"破局思维。你总能一眼看出系统的漏洞，找到最省力的那条路（虽然有时候是歪路）。", 
+                shadow:"缺乏定力与厚度。你懂很多皮毛，但没有一样精通，容易因为小聪明而翻大车。", 
+                rx:"深耕一个领域，别再跳了。深度比广度更重要。所有的捷径，最后都是弯路。去啃最难的骨头。", 
+                actions:[{t:"制定计划",d:"写下具体的执行计划，并执行到底，不找借口。"}, {t:"深入研究",d:"啃一本深奥的书，不跳读，逐字逐句地理解。"}] 
+            },
+            2: { 
+                state: "创新先锋", 
+                desc: "中阶觉醒。学会了聚焦，能将天马行空的想象力转化为可落地的创新方案。建立了逻辑护城河，不再为辩论而辩论，而是为了真理。", 
+                loopName:"Ti 逻辑沉淀", loopDesc:"辅助功能 Ti 开始介入，为你疯狂的脑洞建立了骨架。你不再只是空想，而是开始用严谨的逻辑去验证每一个点子。你学会了‘聚焦’，将创意转化为可执行的方案。", 
+                light:"伟大的发明家特质。你拥有无中生有的能力，能创造出前所未有的新事物。", 
+                shadow:"偶尔的三分钟热度。在项目推进到枯燥的执行阶段时，你依然需要持续的外部激励。", 
+                rx:"寻找能在背后支持你的SJ型伙伴（如ISFJ），让他们帮你落地细节。承认自己不擅长收尾，并请求帮助。", 
+                actions:[{t:"落地产品",d:"把点子变成现实原型，哪怕很简陋，也要让它跑起来。"}, {t:"复盘",d:"总结失败经验，形成方法论，避免在同一个坑里跌倒两次。"}] 
+            },
+            3: { 
+                state: "维度跨越者", 
+                desc: "高阶神性状态。你看透了系统的漏洞，却选择修补或重塑。你是连接不同维度的桥梁，大智若愚，游戏人间却心怀天下。", 
+                loopName:"大道至简", loopDesc:"你既能打破旧世界的规则，又能建立新世界的秩序。你用幽默解构苦难，用智慧重塑现实。你达到了‘随心所欲不逾矩’的境界，是混沌与秩序的完美舞者。", 
+                light:"文明的催化剂。你的思想能推动社会观念的跃迁，你是那个指出皇帝没穿衣服的小孩。", 
+                shadow:"过于超前。你的想法可能不被同时代的人理解，注定要忍受先驱者的孤独。", 
+                rx:"保持童心，你是上帝派来打破僵局的。用你的幽默感去化解世界的沉重，让改变在欢笑中发生。", 
+                actions:[{t:"跨界合作",d:"连接两个完全不相关的领域，创造全新的物种。"}, {t:"启发他人",d:"做年轻人的精神导师，点燃他们的创新火花。"}] 
+            }
+        }
+    },
+
+    // ================== 外交家 (NF - 绿色系) ==================
+    INFJ: {
+        hue: 160, color: "#00b894",
+        quote: "你看透了所有人的灵魂，却唯独忘了拥抱自己。你是精神的守望者。",
+        careers: ["心理咨询师", "作家", "非营利组织领袖", "灵性导师"],
+        soulmates: [{t:"ENTP", p:99}, {t:"ENFP", p:95}],
+        levels: {
+            0: { 
+                state: "黑化的圣母", 
+                desc: "未觉醒，Ni-Ti 闭环。过度解读他人动机，陷入被害妄想。表面顺从，内心却对世界充满绝望和鄙视。用‘为你好’的名义行控制之实，一旦被拒绝就冷暴力。", 
+                loopName:"Ni-Ti 绝望闭环", loopDesc:"你切断了与人的情感连接（Fe），独自在脑海中进行一场没有尽头的审判。Ni 的直觉被用来构想最坏的结果，Ti 的逻辑被用来证明‘人类不值得’。你陷入了深刻的虚无主义，对世界彻底失望。", 
+                light:"深邃的洞察力。你能一眼看穿谎言，直抵人性的阴暗面，没有任何伪装能骗过你。", 
+                shadow:"自我毁灭与精神操控。你容易沉溺于绝望，甚至会无意识地PUA身边亲近的人。", 
+                rx:"走出大脑的迷宫，去触摸真实的温度。不要在心里给人判死刑，去沟通。你的直觉虽然准，但现实可能更温和。", 
+                actions:[{t:"停止猜想",d:"直接询问对方意图，不脑补，不预设恶意。"}, {t:"激活身体",d:"剧烈运动（如跑步），让灵魂回归身体，打破思维反刍。"}] 
+            },
+            1: { 
+                state: "隐忍的牺牲者", 
+                desc: "低阶状态。为了和谐毫无底线地牺牲自己，这种‘好’让人窒息。期待别人读懂你的委屈，一旦没有，你就爆发。活在别人的期待里，唯独没有自己。", 
+                loopName:"Se 劣势沉迷", loopDesc:"为了逃避精神痛苦，你突然沉迷于劣势功能 Se 带来的感官刺激。暴饮暴食、疯狂购物或沉迷声色，你试图用肉体的放纵来麻痹灵魂的空洞，但这只会让你醒来后更痛苦。", 
+                light:"天生的疗愈天赋。你像海绵一样，能吸走他人的痛苦，给别人带去安慰。", 
+                shadow:"缺乏边界感。你容易成为‘情绪垃圾桶’，被吸血鬼型人格榨干。", 
+                rx:"学会说‘不’，你的需求也很重要。只有先爱自己，你的爱才不廉价。建立心理防火墙，别人的情绪是别人的课题。", 
+                actions:[{t:"拒绝练习",d:"本周拒绝别人3次，不解释，不内疚。"}, {t:"情绪清空",d:"每天独处一小时，关机，彻底倒掉积攒的情绪垃圾。"}] 
+            },
+            2: { 
+                state: "精神向导", 
+                desc: "中阶觉醒。建立了坚固的心理边界。看穿人心，但选择包容。用温柔而坚定的力量唤醒他人，是真正的引路人。", 
+                loopName:"Fe 温暖觉醒", loopDesc:"你走出了封闭的内心，开始真实地与人建立连接。你不再试图在脑海中拯救谁，而是用平等的爱去温暖现实中的人。你的共情能力不再是负担，而成为了治愈世界的天赋。", 
+                light:"灵魂摆渡人。你能指引迷茫者找到方向，你的话语具有穿透灵魂的力量。", 
+                shadow:"对现实的偶尔疏离。你可能会显得高冷，让人觉得难以触碰。", 
+                rx:"将灵性智慧落地到柴米油盐。越落地，越高贵。不要做云端的圣人，要做凡间的智者。", 
+                actions:[{t:"做手作",d:"做陶艺或烘焙，专注当下的触感，疗愈自己。"}, {t:"深度写作",d:"输出你的洞见，写文章或书，影响更多陌生人。"}] 
+            },
+            3: { 
+                state: "神性慈悲", 
+                desc: "高阶神性状态。大爱无疆，不仅疗愈个体，更致力于提升群体的意识维度。如月光般静谧而有力，你的存在本身就是一种治愈。", 
+                loopName:"完满合一", loopDesc:"你接纳了自己的阴暗面，也原谅了世界的不完美。你的慈悲不再带有‘圣人’的优越感，而是充满了烟火气。你明白了众生皆苦，因此选择温柔地托住这个世界。", 
+                light:"伟大的精神领袖。你拥有改变人心的力量，能引发群体性的觉醒。", 
+                shadow:"承担了过多的宇宙悲悯。你需要时刻注意自我净化，以免被世界的苦难压垮。", 
+                rx:"去照亮黑暗角落，你是为了使命而来的。但请记得，你也是肉体凡胎，照顾好这个载体。", 
+                actions:[{t:"公益利他",d:"无偿帮助陌生人，参与大型公益项目。"}, {t:"连接宇宙",d:"深度冥想，获取高维能量，保持灵性的纯净。"}] 
+            }
+        }
+    },
+    INFP: {
+        hue: 145, color: "#27ae60",
+        quote: "世界虽然破破烂烂，但你总能缝缝补补。你是灵魂的治愈师。",
+        careers: ["艺术疗愈", "诗人/编剧", "独立创作者", "心理学家"],
+        soulmates: [{t:"ENFJ", p:98}, {t:"ENTJ", p:85}],
+        levels: {
+            0: { 
+                state: "抑郁的破碎者", 
+                desc: "未觉醒，Fi-Si 死结。反复咀嚼过去的创伤，沉溺于受害者角色，认为全世界都对不起你。与现实世界彻底断连，甚至生活不能自理。", 
+                loopName:"Fi-Si 创伤反刍", loopDesc:"你的心理能量在此处短路：你用过去的创伤记忆（Si）来不断攻击当下的自我价值（Fi）。你像是一个在伤口上撒盐的受虐者，切断了向外探索的触角，任由负面情绪在封闭的内心世界里发酵。", 
+                light:"极高的共情天赋。你能感知最细微的情绪波动，甚至能听到花开的声音。", 
+                shadow:"极度脆弱与逃避。你容易陷入自我封闭，像一只受伤的小兽，拒绝任何人的靠近。", 
+                rx:"物理阻断情绪！别想了，去洗澡，去晒太阳。情绪不是事实，行动才是解药。把自己从情绪的泥潭里拔出来。", 
+                actions:[{t:"光合作用",d:"强制晒太阳20分钟，增加血清素，恢复生机。"}, {t:"恢复秩序",d:"打扫卫生，整理物理空间，从外部环境开始重建内心。"}] 
+            },
+            1: { 
+                state: "情绪巨婴", 
+                desc: "低阶状态。以自我为中心，要求全世界照顾你的感受。才华被情绪淹没，一事无成。清高又自卑，用‘不流俗’掩饰无能。", 
+                loopName:"Te 劣势爆发", loopDesc:"当压力过大时，你最不擅长的 Te 功能会以扭曲的方式爆发。你平时温和，此刻却变得尖酸刻薄、独断专行，试图用逻辑攻击别人来掩饰内心的无序。这是一种极其幼稚的心理防御机制。", 
+                light:"独特的审美视角。你能发现常人忽略的美，拥有独一无二的艺术直觉。", 
+                shadow:"情绪勒索。你容易用痛苦来控制亲近的人，把他们当成你的情绪垃圾桶。", 
+                rx:"作品是最好的情绪出口。别把情绪发泄给亲人，把它变成文字或画作。痛苦是艺术的燃料，别浪费了它。", 
+                actions:[{t:"完成作品",d:"哪怕只有60分，也要完成发布，接受真实的反馈。"}, {t:"面对评价",d:"公开表达观点，练习接受批评，不把批评当攻击。"}] 
+            },
+            2: { 
+                state: "治愈天使", 
+                desc: "中阶觉醒。知行合一，不再逃避，用内心的价值观重塑现实。变得温柔而有力量，不再是易碎的玻璃，而是坚韧的水。", 
+                loopName:"Ne 探索觉醒", loopDesc:"你的辅助功能 Ne 终于冲破了防御。你不再画地为牢，而是开始向外张望，拥抱不确定性。新的信息流进入你的精神世界，让死水变成了活水。你发现，原来世界比你想象的要宽广得多。", 
+                light:"治愈系的能量。你能抚平他人的创伤，你的存在本身就是一剂良药。", 
+                shadow:"执行力波动。你依然需要持续的动力，容易因为心情不好而停滞不前。", 
+                rx:"学习商业逻辑，保护你的才华。善良需要带点锋芒，艺术也需要面包。让你的价值被市场认可。", 
+                actions:[{t:"规律生活",d:"制定日程，按时睡觉，建立稳定的生活节奏。"}, {t:"理性决策",d:"列利弊清单，强迫自己不靠感觉，而靠逻辑做决定。"}] 
+            },
+            3: { 
+                state: "圣人光环", 
+                desc: "高阶神性状态。活出了最真实的自我，那种纯粹的生命力感染了每一个人。你本身就是艺术，你证明了温柔才是最强大的力量。", 
+                loopName:"神性圆融", loopDesc:"你的个人价值观（Fi）已经升华为普世的大爱。你接纳了世界的残酷，并依然选择温柔相待。你的心理结构如水般至柔，却能穿透最坚硬的岩石。你不再需要防御，因为你就是爱本身。", 
+                light:"灵魂的灯塔。你拥有净化人心的力量，让人们在浮躁的世界中找到归属。", 
+                shadow:"无。", 
+                rx:"做你自己，就足够了。你的存在就是礼物。继续用你的方式爱这个世界，哪怕它并不完美。", 
+                actions:[{t:"分享故事",d:"讲述你的心路历程，激励那些在黑暗中挣扎的人。"}, {t:"无条件爱",d:"完全接纳自己和他人，练习慈悲观。"}] 
+            }
+        }
+    },
+    ENFJ: {
+        hue: 155, color: "#05c46b",
+        quote: "你是天生的主角，能点燃每个人心中的火种。你是众人的信仰。",
+        careers: ["教育家", "公关经理", "社群领袖", "政客"],
+        soulmates: [{t:"INFP", p:98}, {t:"ISFP", p:90}],
+        levels: {
+            0: { 
+                state: "虚伪的控制狂", 
+                desc: "未觉醒，Fe-Se 虚荣循环。过度追求外界认可，通过操纵他人情感来获得存在感。虚伪油腻，表面一团和气，背后拉帮结派。", 
+                loopName:"Fe-Se 虚荣沉迷", loopDesc:"你完全活在别人的评价体系里。Fe 让你过度迎合他人，Se 让你沉迷于表面的物质排场。你像一个空心的洋葱，剥开那一层层‘好人’的面具后，里面什么都没有，只有对孤独的极度恐惧。", 
+                light:"极强的感染力。你能瞬间凝聚人群，成为聚光灯下的焦点。", 
+                shadow:"失去自我。你活成了别人期待的样子，是一具空洞的躯壳，夜深人静时倍感空虚。", 
+                rx:"独处！问问自己：如果没有任何人看，我到底想要什么？你需要摘下面具，面对真实的、不那么完美的自己。", 
+                actions:[{t:"绝对独处",d:"断网一天，不看手机，只和自己相处。"}, {t:"拒绝聚会",d:"本周拒绝所有无效社交，回归内在。"}] 
+            },
+            1: { 
+                state: "窒息的保姆", 
+                desc: "低阶状态。过度介入他人生活，好为人师。虽然出于好意，但往往让人感到压力山大。把自己感动了，却把别人累死了。", 
+                loopName:"Ti 逻辑压抑", loopDesc:"你压抑了 Ti 的独立思考能力，盲目随大流。当有人质疑你的观点时，你不是用逻辑反驳，而是用情绪攻击，觉得对方‘不善良’。你失去了明辨是非的能力，容易被群体情绪裹挟。", 
+                light:"天生的热心肠。你真心愿意为他人付出，不计回报。", 
+                shadow:"边界不清。你容易产生‘好人没好报’的怨气，因为你付出了别人不需要的东西。", 
+                rx:"尊重他人的命运。每个人都有摔倒的权利，别去当垫背的。你的帮助应该是雪中送炭，而不是强行喂饭。", 
+                actions:[{t:"闭嘴练习",d:"忍住不给建议，只倾听，点头就好。"}, {t:"关注己身",d:"花时间和金钱提升自己的硬技能，而不只是搞关系。"}] 
+            },
+            2: { 
+                state: "成长导师", 
+                desc: "中阶觉醒。懂得启发而非灌输。能敏锐捕捉他人的潜力，并提供恰当的支持。是真正的团队核心，不仅能聚人，还能育人。", 
+                loopName:"Ni 远见觉醒", loopDesc:"你不再满足于表面的和谐，而是开始运用 Ni 洞察人性和社会的深层规律。你开始懂得筛选，懂得拒绝，懂得了‘真正的对人好，有时需要让他经历痛苦’。你成为了有智慧的引路人。", 
+                light:"人才催化剂。你能激发他人的潜能，让人看到自己都未曾发现的闪光点。", 
+                shadow:"偶尔的说教欲。你依然需要克制自己想要‘教做人’的冲动。", 
+                rx:"从‘教导’转向‘陪伴’。最好的教育是言传身教。让你自己成为榜样，而不是告诉别人怎么做。", 
+                actions:[{t:"深度倾听",d:"只听不说，试图完全理解对方的逻辑，不加评判。"}, {t:"沉淀思想",d:"深度阅读哲学书籍，建立自己独立的价值观体系。"}] 
+            },
+            3: { 
+                state: "精神领袖", 
+                desc: "高阶神性状态。无需多言，你的存在本身就是对他人的鼓舞。大爱无声，润物细无声。你为了理想而燃烧，照亮了无数人的路。", 
+                loopName:"光辉岁月", loopDesc:"你终于明白，爱别人之前先要爱自己。你的付出不再带有牺牲感，而是像太阳发光一样自然。你滋养了万物，同时也滋养了自己，达到了能量的完美循环。", 
+                light:"救世主特质。你拥有改变群体的力量，能引领人们走向更高的精神境界。", 
+                shadow:"承担过重。你背负了太多人的期待，需要时刻注意自我保护，避免燃尽。", 
+                rx:"爱众生，也要爱具体的自己。你是珍贵的容器，不要让它破碎。保持能量的流动与平衡。", 
+                actions:[{t:"建立社群",d:"传播你的理念，建立一个基于共同价值观的组织。"}, {t:"休息",d:"爱护法身，定期闭关，恢复能量。"}] 
+            }
+        }
+    },
+    ENFP: {
+        hue: 135, color: "#2ecc71",
+        quote: "你是落入凡间的精灵，拥有无限的可能性。你是快乐的炼金术师。",
+        careers: ["记者/主持", "活动策划", "生活方式博主", "品牌创意"],
+        soulmates: [{t:"INTJ", p:98}, {t:"INFJ", p:95}],
+        levels: {
+            0: { 
+                state: "焦虑的多动症", 
+                desc: "未觉醒，Ne-Te 假忙循环。疯狂开启新项目却从不完成，焦虑躁动，试图用忙碌掩盖内心的空虚。像个无头苍蝇，消耗了所有人。", 
+                loopName:"Ne-Te 假忙逃避", loopDesc:"你跳过了内心的感受（Fi），疯狂地用外部行动（Te）来填补空虚。你像个停不下来的陀螺，开启了无数个项目，却没有任何一个能走心。你看起来很忙，其实只是在逃避面对真实的自己。", 
+                light:"无穷的活力源泉。你是气氛组担当，能瞬间点燃任何沉闷的场面。", 
+                shadow:"极度浮躁与不可靠。你让人不敢信任，因为你总是变来变去，没有定性。", 
+                rx:"停下来，呼吸。慢就是快。如果不面对内心，跑再快也是原地打转。你需要一个‘锚点’来稳住自己。", 
+                actions:[{t:"正念冥想",d:"每天关注呼吸5分钟，强迫自己回归当下。"}, {t:"删减目标",d:"砍掉90%的目标，只留一个最重要的，做完它。"}] 
+            },
+            1: { 
+                state: "三分钟热度", 
+                desc: "低阶状态。像花蝴蝶一样飞来飞去，才华横溢却一事无成。遇到困难就逃避，总觉得‘下一个会更好’。给不了任何人安全感。", 
+                loopName:"Si 劣势僵化", loopDesc:"平时自由散漫的你，突然被 Si 抓住。你变得极度保守、抑郁，死抠细节，对身体的微小变化感到惊恐。你失去了对未来的希望，被困在琐碎的日常泥潭中动弹不得。", 
+                light:"创意天才。你的鬼点子层出不穷，思维跳跃能力无人能及。", 
+                shadow:"始乱终弃。你浪费了极好的天赋，活成了一个笑话。", 
+                rx:"坚持做完一件枯燥的事。自律才能给你真正的自由。自由不是随心所欲，而是自我主宰。", 
+                actions:[{t:"微习惯",d:"坚持跑步或打卡一个月，断一天就重来。"}, {t:"整理归档",d:"把电脑文件整理分类，强迫自己面对细节。"}] 
+            },
+            2: { 
+                state: "梦想推手", 
+                desc: "中阶觉醒。找到了热爱与责任的平衡点。能用热情感染团队，并将创意落地。有了定力，不再随波逐流。是团队的开心果。", 
+                loopName:"Fi 价值锚定", loopDesc:"你终于停下来问自己：‘这真的是我想要的吗？’辅助功能 Fi 为你提供了内心的定海神针。你不再随波逐流，而是将你的热情和才华聚焦在真正符合你价值观的事情上。", 
+                light:"激励大师。你能让最枯燥的事情变得有趣，让人们看到未来的希望。", 
+                shadow:"情绪化。你的状态起伏较大，需要自我调节。", 
+                rx:"建立外部约束机制，找个靠谱的搭档（如ISTJ）来监督你。承认自己的短板，并寻求帮助。", 
+                actions:[{t:"寻找伙伴",d:"找人监督你的执行，承诺做不到就罚款。"}, {t:"每日复盘",d:"反思今天的得失，记录下你完成了什么。"}] 
+            },
+            3: { 
+                state: "自由灵魂", 
+                desc: "高阶神性状态。通透而自由，既能仰望星空，也能脚踏实地。看透了生活的本质依然热爱生活。你是快乐的化身。", 
+                loopName:"返璞归真", loopDesc:"你依然自由，但不再逃避责任；你依然天真，但不再幼稚。你能背负起最沉重的现实，却依然能跳出最轻盈的舞步。你用赤子之心，解构了成人世界的复杂。", 
+                light:"人间值得。你的笑容能治愈一切阴霾，你是世界的礼物。", 
+                shadow:"无。", 
+                rx:"保持这份纯真，你是世界的礼物。继续用你的方式告诉世界：活着是件美好的事。", 
+                actions:[{t:"探索世界",d:"去一个从未去过的地方，体验不同的生活方式。"}, {t:"纯粹创作",d:"不为名利，只为表达你内心的喜悦而创作。"}] 
+            }
+        }
+    },
+
+    // ================== 守护者 (SJ - 蓝青系) ==================
+    ISTJ: {
+        hue: 210, color: "#34495e",
+        quote: "你是沉默的基石，在这个喧嚣的世界里只有你最靠谱。你是秩序的守护者。",
+        careers: ["会计/审计", "程序员", "法官", "外科医生"],
+        soulmates: [{t:"ESFP", p:90}, {t:"ESTP", p:85}],
+        levels: {
+            0: { 
+                state: "僵尸守卫", 
+                desc: "未觉醒，Si-Fi 固着。固执己见，对改变表现出极度抗拒。活在过去的荣光或阴影里，像一台生锈的机器。情绪化地拒绝新事物。", 
+                loopName:"Si-Fi 固执封闭", loopDesc:"你用过去的经验（Si）和个人的好恶（Fi）构建了一堵厚厚的墙，拒绝任何新信息。你变得极度顽固、敏感且不可理喻，沉浸在‘今不如昔’的怨念中，成为了一个拒绝进化的老古董。", 
+                light:"极度的忠诚和稳定性。一旦你认定了，就会死守到底。", 
+                shadow:"老古董与杠精。你成为了团队的阻碍，用‘以前都是这样’来扼杀创新。", 
+                rx:"尝试走一条新路回家。变化不是洪水猛兽，僵化才是。如果不更新系统，你将被时代淘汰。", 
+                actions:[{t:"尝试新菜",d:"点一个从未吃过的菜，打破味蕾的习惯。"}, {t:"看科幻片",d:"强迫自己看一部脑洞大开的电影，拓展想象力。"}] 
+            },
+            1: { 
+                state: "无情的机械工", 
+                desc: "低阶状态。按章办事，毫无人情味。对别人的错误零容忍，典型的‘只有苦劳没有功劳’。觉得自己撑起了天，却被所有人讨厌。", 
+                loopName:"Ne 灾难化恐惧", loopDesc:"平时稳重的你，突然被劣势功能 Ne 击垮。你的脑海中充斥着无数种‘可能发生的灾难’，草木皆兵。你对未来充满恐惧，为了避免万分之一的风险，你扼杀了所有的可能性。", 
+                light:"精准的执行力。你能像瑞士钟表一样精密运转，不出差错。", 
+                shadow:"刻板教条。缺乏人情味，让人觉得你冷血无情。", 
+                rx:"允许混乱和灰度存在。水至清则无鱼，人至察则无徒。给别人一点呼吸的空间，也是给自己自由。", 
+                actions:[{t:"宽容练习",d:"原谅别人的一次失误，不批评，只鼓励。"}, {t:"彻底放松",d:"周末不做任何计划，睡到自然醒，接受失控。"}] 
+            },
+            2: { 
+                state: "中流砥柱", 
+                desc: "中阶觉醒。可靠、稳重、专业。不仅能维护秩序，还能优化流程。学会了在规则之内给予他人温暖。是团队最坚实的后盾。", 
+                loopName:"Te 高效觉醒", loopDesc:"你走出了情绪的泥潭，开始用客观的逻辑（Te）来处理问题。你将你的经验转化为可执行的标准和流程，不再固步自封，而是成为了团队中最坚实、最高效的依靠。", 
+                light:"信任的代名词。有你在，大家就很安心，你是定海神针。", 
+                shadow:"缺乏情趣。生活过于单调，缺乏色彩。", 
+                rx:"学习一点幽默感。生活不仅需要正确，还需要快乐。做一个有趣靠谱的人。", 
+                actions:[{t:"讲个笑话",d:"尝试在聚会中讲个笑话，活跃一次气氛。"}, {t:"复利思维",d:"学习理财和长期投资，利用时间的力量。"}] 
+            },
+            3: { 
+                state: "文明守护神", 
+                desc: "高阶神性状态。你守护的不仅是规则，更是规则背后的正义与传承。你深沉而宽广，承载了历史的厚度。你是社会的脊梁。", 
+                loopName:"大象无形", loopDesc:"你不再抗拒变化，而是懂得如何用传统来滋养创新。你守护的不再是僵死的规则，而是规则背后的精神。你像大地一样承载万物，深沉而宽广，活成了历史的丰碑。", 
+                light:"文明的守夜人。你默默支撑起一切，维护着世界的基石。", 
+                shadow:"承担了过多的责任感，容易过劳。", 
+                rx:"传承你的经验，你的智慧是无价之宝。把你的知识体系化，留给后来者。", 
+                actions:[{t:"带徒弟",d:"建立SOP体系，将你的经验传授给年轻人。"}, {t:"编写历史",d:"记录家族或公司的历程，为后人留下档案。"}] 
+            }
+        }
+    },
+    ISFJ: {
+        hue: 180, color: "#2c3e50",
+        quote: "世界因你的温柔而变得柔软，你是隐形的守护天使。你是爱的容器。",
+        careers: ["护士/医生", "行政主管", "幼教", "编辑"],
+        soulmates: [{t:"ESFP", p:95}, {t:"ESTP", p:90}],
+        levels: {
+            0: { 
+                state: "满腹牢骚的怨妇", 
+                desc: "未觉醒，Si-Ti 纠结。过度纠结细节逻辑，觉得自己付出最多却最受伤。翻旧账能力一流，用内疚感控制他人。表面隐忍，内心充满怨恨。", 
+                loopName:"Si-Ti 怨念纠结", loopDesc:"你不断回想过去的细节（Si），用扭曲的逻辑（Ti）分析别人的只言片语，论证‘我是受害者’。你表面沉默顺从，内心却在进行一场充满怨毒的审判，觉得自己付出了所有却被辜负。", 
+                light:"细致入微的观察力。你能记得所有人的喜好和细节。", 
+                shadow:"受害者心态。你充满了负能量，觉得全世界都欠你的。", 
+                rx:"停止无效的付出！先照顾好自己。没人要求你牺牲，是你自己选择了牺牲。爱自己是爱别人的前提。", 
+                actions:[{t:"自我奖赏",d:"给自己买一份昂贵的礼物，不为别人，只为自己。"}, {t:"拒绝练习",d:"坚定地对不合理要求说不，不解释，不道歉。"}] 
+            },
+            1: { 
+                state: "透明便利贴", 
+                desc: "低阶状态。随叫随到，毫无存在感。害怕冲突，总是委屈求全。把别人的需求置于自己之上，容易被利用。活得像个影子。", 
+                loopName:"Ne 灾难化焦虑", loopDesc:"你开始胡思乱想，Ne 让你把一点小事无限放大成灾难。你觉得只要拒绝别人，就会发生可怕的后果。你活在对未知的极度恐慌中，完全失去了行动力，只能依附于他人。", 
+                light:"极具服务精神。你任劳任怨，是最好的执行者。", 
+                shadow:"自我隐形。你缺乏主见，容易随波逐流。", 
+                rx:"建立清晰的底线。善良如果没有牙齿，就是软弱。让别人知道你的界限在哪里。", 
+                actions:[{t:"表达愤怒",d:"合理地发泄一次情绪，告诉别人你生气了。"}, {t:"制定规则",d:"确立社交边界，规定什么时间不回消息。"}] 
+            },
+            2: { 
+                state: "温柔港湾", 
+                desc: "中阶觉醒。温暖而有原则。能提供高质量的支持，也能保护好自己。开始懂得筛选值得付出的人。你的温柔变成了一种强大的力量。", 
+                loopName:"Fe 温暖连接", loopDesc:"你停止了内心的审判，开始真实地表达感受（Fe）。你懂得在照顾他人的同时设立边界，你的温柔变得有力量，不再是讨好。你从‘透明人’变成了温暖的港湾。", 
+                light:"最佳辅助与伙伴。你让人如沐春风，是团队的粘合剂。", 
+                shadow:"偏保守。你不太敢冒险，容易错失机会。", 
+                rx:"尝试一点小冒险。世界比你想象的要安全。去看看更大的世界，你会发现自己能做的事更多。", 
+                actions:[{t:"独自旅行",d:"去一个陌生的地方，自己解决所有问题。"}, {t:"学习新知",d:"掌握一项新技能，提升自信心。"}] 
+            },
+            3: { 
+                state: "慈悲圣手", 
+                desc: "高阶神性状态。善良带有锋芒，温柔拥有力量。让周围的人都感到被无条件接纳。用爱化解了戾气，是人间美好的守护者。", 
+                loopName:"至善圆融", loopDesc:"你不再觉得自己是在牺牲，而是在成全。你理解了人性的局限，对他人的过错抱以慈悲。你温柔地接住了这个世界，也接住了自己，你的存在本身就是对他人的疗愈。", 
+                light:"爱的化身。你拥有治愈灵魂的能力，你的存在就是祝福。", 
+                shadow:"无。", 
+                rx:"将爱推己及人，去帮助更多陌生人。你的使命是让世界变得更温暖。", 
+                actions:[{t:"社区服务",d:"扩大你的影响力，组织公益活动。"}, {t:"感恩日记",d:"每天记录三个美好的瞬间，保持高频能量。"}] 
+            }
+        }
+    },
+    ESTJ: {
+        hue: 210, color: "#2980b9",
+        quote: "你是混乱世界的定海神针，值得被所有人信赖。你是大厦的栋梁。",
+        careers: ["COO", "行政管理", "法律合规", "军官"],
+        soulmates: [{t:"ISFP", p:95}, {t:"ISTP", p:90}],
+        levels: {
+            0: { 
+                state: "僵化的暴君", 
+                desc: "未觉醒，Si-Fi 固执。死守过往经验，情绪化地维护权威，容不得半点质疑。像个火药桶，让周围人战战兢兢。用愤怒掩饰无能。", 
+                loopName:"Si-Fi 独裁封闭", loopDesc:"你拒绝适应新环境，死守过时的规矩（Si），并用情绪化的暴怒（Fi）来维护自己的权威。你听不进任何建议，变成了一个刚愎自用的暴君，用强权来掩饰内心的恐慌。", 
+                light:"秩序的坚定维护者。你敢于在混乱中挺身而出，建立规则。", 
+                shadow:"暴君倾向。你破坏了人际关系，让周围人感到窒息。", 
+                rx:"承认‘不可控’是常态。世界在变，你不变就被淘汰。真正的强者敢于面对未知，而不是逃避。", 
+                actions:[{t:"彻底放权",d:"让别人全权负责一个项目，忍住不插手。"}, {t:"闭嘴倾听",d:"听完别人说话再开口，不打断，不反驳。"}] 
+            },
+            1: { 
+                state: "机械执行者", 
+                desc: "低阶状态。完美的执行机器，效率极高但缺乏人情味。只看KPI不看人，容易透支团队。赢了数据，输了人心。", 
+                loopName:"Ne 创新盲点", loopDesc:"你排斥一切‘未经证实’的新方法（Ne），一条道走到黑。你把创新视为捣乱，把异见视为背叛。你的视野变得极度狭窄，导致你在变化的时代中迅速掉队。", 
+                light:"超强执行力。你雷厉风行，说到做到，从不拖泥带水。", 
+                shadow:"缺乏同理心。你显得冷血无情，让人觉得你只是个工头。", 
+                rx:"练习‘看见人’。效率不是唯一指标，凝聚力才是。如果你身后空无一人，那你只是在散步。", 
+                actions:[{t:"真诚赞美",d:"肯定下属的具体努力，看着他的眼睛说谢谢。"}, {t:"团队建设",d:"关注团队的非工作关系，搞一次轻松的团建。"}] 
+            },
+            2: { 
+                state: "中流砥柱", 
+                desc: "中阶觉醒。可靠稳重，能为团队兜底。懂得刚柔并济，不仅管理事，也管理心。愿意尝试新方法，成为了真正的领头羊。", 
+                loopName:"Te 统筹觉醒", loopDesc:"你重新找回了 Te 的客观与理性。你开始关注效率背后的‘人’，懂得如何调动资源而不是压榨资源。你变得可靠而稳重，成为了真正能扛事的中流砥柱。", 
+                light:"卓越管理者。你值得托付，只要交给你，就一定能完成。", 
+                shadow:"略显严肃。你缺乏幽默感，容易让人感到紧张。", 
+                rx:"学习柔性领导力。有时候，退一步海阔天空。幽默感是最高级的智慧。", 
+                actions:[{t:"幽默自嘲",d:"拿自己开个玩笑，展示你人性化的一面。"}, {t:"授权培养",d:"培养你的接班人，给他们成长的空间。"}] 
+            },
+            3: { 
+                state: "文明守护者", 
+                desc: "高阶神性状态。不仅维护秩序，更创造传承。坚韧成为了他人的信仰。建立了长青的基业，精神成为了组织的灵魂。", 
+                loopName:"智慧整合", loopDesc:"你明白了规则是为人服务的，而不是束缚人的。你在坚守原则的同时，懂得了变通和体谅。你不仅能打胜仗，还能带出人心的队伍。你将短暂的秩序升华为长青的基业。", 
+                light:"社会的脊梁。你承载重任，为社会提供了最坚实的支撑。", 
+                shadow:"无。", 
+                rx:"建立长青基业，思考百年之后的事。你不仅要活在当下，更要活在历史中。", 
+                actions:[{t:"体系传承",d:"建立可复制的系统，让你的智慧自动化运转。"}, {t:"回馈社会",d:"做公益，积攒福报，用你的力量帮助更多人。"}] 
+            }
+        }
+    },
+    ESFJ: {
+        hue: 190, color: "#00a8ff",
+        quote: "你是人群中的粘合剂，哪里有你，哪里就是家。你是社交的中心。",
+        careers: ["销售总监", "HRBP", "教务管理", "活动策划"],
+        soulmates: [{t:"ISFP", p:98}, {t:"INFP", p:90}],
+        levels: {
+            0: { 
+                state: "八卦操控者", 
+                desc: "未觉醒，Fe-Ne 焦虑。极度在意他人评价，通过传播八卦或拉帮结派获得安全感。脑补别人都在议论你，内心充满嫉妒。表面热情，实则势利。", 
+                loopName:"Fe-Ne 焦虑妄想", loopDesc:"你极度缺乏安全感，Ne 不断脑补出‘别人不喜欢我’的种种可能性。你为了迎合所有人而疲于奔命（Fe），最终迷失在虚假的关系网中。你变得敏感多疑，通过控制和八卦来寻找存在感。", 
+                light:"天生社交达人。你消息灵通，从不缺席任何聚会。", 
+                shadow:"虚伪与操控。你的人际关系复杂且充满算计，让人心累。", 
+                rx:"把注意力从别人身上收回来！你不是活给别人看的。八卦别人不能提升你的价值，只会降低你的格调。", 
+                actions:[{t:"停止社交",d:"独处一天，不发朋友圈，不看点赞。"}, {t:"深度思考",d:"读一本需要思考的书，而不是碎片化的信息。"}] 
+            },
+            1: { 
+                state: "讨好式服务", 
+                desc: "低阶状态。为了融入群体而随波逐流，没有主见。对他人需求有求必应，以此换取喜爱。觉得自己是付出者，其实是在乞讨关注。", 
+                loopName:"Ti 逻辑批判", loopDesc:"平时热情的你，突然变得冷漠刻薄。劣势功能 Ti 让你开始用冷酷的逻辑批判周围的人，觉得他们都蠢不可及，都在利用你。你切断了所有关系，陷入自我隔离的愤世嫉俗中。", 
+                light:"极具亲和力。你容易接近，让人想和你做朋友。", 
+                shadow:"依赖性强。你缺乏自我，总是依附于他人。", 
+                rx:"建立被讨厌的勇气。你的价值不取决于别人的点赞。学会独立行走，不要做藤蔓。", 
+                actions:[{t:"表达异议",d:"在大庭广众说出真话，哪怕这会让人不悦。"}, {t:"独立决策",d:"自己做主一件大事，不问任何人的意见。"}] 
+            },
+            2: { 
+                state: "社群核心", 
+                desc: "中阶觉醒。真诚热情，能照顾到每个人的情绪。是团队的开心果和润滑剂，有你在的地方就没有尴尬。懂得爱惜羽毛，建立优质圈子。", 
+                loopName:"Si 稳重回归", loopDesc:"你不再向外抓取认可，而是向内寻找安定的力量（Si）。你开始重视传统、家庭和具体的责任，建立起属于自己的稳定内核。你的热情有了根基，不再轻飘飘。", 
+                light:"卓越的组织能力。你能凝聚人心，让团队像一家人一样。", 
+                shadow:"此时无。", 
+                rx:"引导群体向善。利用你的影响力做更有意义的事，而不仅仅是吃喝玩乐。", 
+                actions:[{t:"组织活动",d:"办一场有意义的聚会，分享知识或情感。"}, {t:"化解矛盾",d:"主动调解团队冲突，做和事佬。"}] 
+            },
+            3: { 
+                state: "博爱使者", 
+                desc: "高阶神性状态。爱不再寻求回报。构建了充满信任和支持的社区，让每个人都感到被接纳。像阳光一样普照，温暖而不灼人。", 
+                loopName:"大爱无疆", loopDesc:"你明白了真正的爱是满溢出来的，而不是交换回来的。你依然热心，但有了底线。你超越了小团体的利益，成为了真正的社区领袖，用你的光热温暖了每一个人。", 
+                light:"人间温暖。你是爱的源泉，你的存在就是对他人的祝福。", 
+                shadow:"无。", 
+                rx:"传播爱的文化，让世界因你而不同。你是人间的天使。", 
+                actions:[{t:"慈善助人",d:"帮助那些无法回报你的人，不求留名。"}, {t:"每日感恩",d:"记录三件美好的小事，保持心中的光。"}] 
+            }
+        }
+    },
+
+    // ================== 探险家 (SP - 黄橙系) ==================
+    ISTP: {
+        hue: 45, color: "#f1c40f",
+        quote: "少废话，看我操作。你是解决问题的天生高手。你是独行的侠客。",
+        careers: ["高级工程师", "特警/飞行员", "数据分析师", "赛车手"],
+        soulmates: [{t:"ESTJ", p:90}, {t:"ENTJ", p:85}],
+        levels: {
+            0: { 
+                state: "冷血破坏者", 
+                desc: "未觉醒，Ti-Ni 偏执。愤世嫉俗，满脑子阴谋论。在危险边缘试探，追求刺激而无视后果。拒绝情感交流，像冰冷的石头。", 
+                loopName:"Ti-Ni 阴谋论", loopDesc:"你切断了与现实（Se）的互动，躲在脑子里编织宏大的阴谋论（Ni）。你变得愤世嫉俗，觉得一切都没有意义，陷入存在主义的虚无。你用逻辑（Ti）解构了一切，却建构不出任何东西。", 
+                light:"极度冷静的头脑。越是危险的时候，你越能临危不乱。", 
+                shadow:"反社会倾向。你具有破坏性，喜欢挑战底线。", 
+                rx:"去修好一样东西。你需要物理世界的反馈来锚定自己。别在脑子里打架，动手去做，去流汗。", 
+                actions:[{t:"极限运动",d:"消耗过剩的体能，感受身体的极限。"}, {t:"手工制作",d:"做一个精美的物件，专注于每一个细节。"}] 
+            },
+            1: { 
+                state: "孤狼技术宅", 
+                desc: "低阶状态。技术大牛，但沟通能力为零。遇到不懂的人就翻白眼，拒绝合作。认为只有技术可信，人不可靠。注定孤独。", 
+                loopName:"Fe 情绪失控", loopDesc:"平时高冷的你，突然变得极其渴望融入群体，却又因为笨拙而被拒绝。劣势功能 Fe 让你变得敏感多疑，觉得全世界都在针对你，甚至产生报复社会的念头，像个受伤的野兽。", 
+                light:"单兵作战王。技术过硬，一个人就是一支队伍。", 
+                shadow:"协作障碍。你无法融入团队，总是格格不入。", 
+                rx:"承认‘沟通’也是一种技术。在这个社会，单打独斗走不远。试着把别人当成队友，而不是NPC。", 
+                actions:[{t:"技术分享",d:"教别人怎么做，耐心一点。"}, {t:"释放善意",d:"对陌生人微笑，说一声谢谢。"}] 
+            },
+            2: { 
+                state: "全能工匠", 
+                desc: "中阶觉醒。冷静理智，能用最省力的方式解决最复杂的问题。极简主义践行者，效率极高。懂得欣赏他人的价值，是技术核心。", 
+                loopName:"Se 行动觉醒", loopDesc:"你走出了大脑的迷宫，开始动手操作。无论是修车、运动还是探险，物理世界的反馈（Se）让你重新找回了掌控感和生命力。你从‘空想家’变成了‘实干家’。", 
+                light:"问题终结者。你是行走的解题库，没有你解决不了的麻烦。", 
+                shadow:"偶尔懒散。你需要推一把才能动起来。", 
+                rx:"挑战更高难度的项目。你的潜力远不止于此。不要满足于修修补补，去创造新的东西。", 
+                actions:[{t:"突破自我",d:"尝试从未做过的事，挑战舒适区。"}, {t:"流程优化",d:"提升整体效率，用脑子干活。"}] 
+            },
+            3: { 
+                state: "极客宗师", 
+                desc: "高阶神性状态。技进乎道。不仅精通术，更悟到了道。从容不迫，举重若轻。用技术推动了文明进步，成为后辈仰望的传奇。", 
+                loopName:"大巧若拙", loopDesc:"你不仅技术精湛，更悟到了技艺背后的道。你不再执着于输赢，而是享受心流。你从一个冷漠的工匠，变成了一位有温度的大师，达到了人剑合一的境界。", 
+                light:"一代宗师。你的技艺已经登峰造极，成为艺术。", 
+                shadow:"无。", 
+                rx:"传授你的技艺，立言立德。最好的技术是造福人类，而不仅仅是炫技。", 
+                actions:[{t:"薪火相传",d:"带徒弟，传承技艺，不藏私。"}, {t:"归隐修炼",d:"专注内心，提升境界，追求天人合一。"}] 
+            }
+        }
+    },
+    ISFP: {
+        hue: 30, color: "#e67e22",
+        quote: "你把生活过成了一首诗，你的存在本身就是艺术。你是自由的灵魂。",
+        careers: ["设计师", "兽医/花艺", "自由职业", "时尚博主"],
+        soulmates: [{t:"ESFJ", p:98}, {t:"ESTJ", p:95}],
+        levels: {
+            0: { 
+                state: "颓废的文青", 
+                desc: "未觉醒，Fi-Ni 内耗。自怨自艾，觉得自己怀才不遇。沉迷幻想，行动力为零，生活一团糟。用‘独特’掩饰懒惰和无能。", 
+                loopName:"Fi-Ni 悲剧妄想", loopDesc:"你沉溺于自我中心的悲剧幻想中（Ni），坚信自己有着独特的天赋却被世人误解。你切断了行动（Se），在脑海中演完了一生，现实中却一事无成，活在自怨自艾的死循环里。", 
+                light:"敏锐的艺术感知力。你能发现世界最微小的美。", 
+                shadow:"毫无行动力。你眼高手低，想得多做得少。", 
+                rx:"去画画，去跑步，别想了！把手弄脏，去做具体的事。才华如果不兑现，就是垃圾。行动是治愈矫情的良药。", 
+                actions:[{t:"情绪表达",d:"用作品表达情绪，画出来，唱出来。"}, {t:"整理房间",d:"恢复生活的秩序，从叠被子开始。"}] 
+            },
+            1: { 
+                state: "任性的小孩", 
+                desc: "低阶状态。我行我素，情绪化严重。稍不顺心就撂挑子，缺乏责任感。追求快乐却总是空虚。让人觉得不可靠，像风一样抓不住。", 
+                loopName:"Te 功利暴躁", loopDesc:"平时随和的你，突然变得极度功利、专横和挑剔。劣势功能 Te 让你试图强行控制周围的一切，对别人的无能感到暴怒。你丢掉了艺术家的灵气，变成了一个庸俗的工头。", 
+                light:"真实不做作。你保留了难得的童真。", 
+                shadow:"不可靠。你信用低，让人不敢托付重任。", 
+                rx:"对自己承诺的事情负责。自由的前提是自律。没有约束的自由是流浪，只会让你越来越迷茫。", 
+                actions:[{t:"绝对守时",d:"不迟到，说到做到，建立信用。"}, {t:"建立积蓄",d:"存钱，才有底气拒绝不喜欢的生活。"}] 
+            },
+            2: { 
+                state: "美学生活家", 
+                desc: "中阶觉醒。极高的审美流。温和谦逊，能发现生活中微小的美好并分享。活在当下，把每一天都过得精致而有质感。", 
+                loopName:"Se 美学觉醒", loopDesc:"你停止了内耗，开始用感官去触碰世界。画笔、泥土、音符……你通过创造具体的‘美’（Se）来表达内心。行动治愈了你的矫情，你开始活在鲜活的当下。", 
+                light:"生活艺术家。你提升了周围人的生活品质。", 
+                shadow:"随波逐流。你缺乏主见，容易被环境影响。", 
+                rx:"坚持自己的独特风格。你的审美就是你的核心竞争力。不要为了迎合大众而降级，保持你的调性。", 
+                actions:[{t:"举办展览",d:"展示你的作品，让更多人看到。"}, {t:"采集灵感",d:"去旅行，去体验，为创作积累素材。"}] 
+            },
+            3: { 
+                state: "灵魂画手", 
+                desc: "高阶神性状态。作品能触动灵魂。用温柔对抗世界的坚硬，活出了极致的真善美。就是美的化身，治愈了世界的粗糙。", 
+                loopName:"赤子之心", loopDesc:"你发现美不仅是形式，更是生命力。你用你的存在本身诠释了自由和真实。你不再需要证明独特，因为你就是独特本身。你用温柔治愈了世界的粗糙。", 
+                light:"灵性大师。你是美的布道者，你的存在就是艺术。", 
+                shadow:"无。", 
+                rx:"用美拯救世界。美是最高级的治愈。继续创作，继续爱，你让世界变得更美好。", 
+                actions:[{t:"慈善创作",d:"义卖捐赠，用艺术帮助他人。"}, {t:"心灵净化",d:"静修，连接灵性，保持内心的纯净。"}] 
+            }
+        }
+    },
+    ESTP: {
+        hue: 15, color: "#d35400",
+        quote: "人生就是一场冒险，要么大胆尝试，要么一无所获。你是乱世英雄。",
+        careers: ["销售冠军", "消防员", "极限运动员", "投资人"],
+        soulmates: [{t:"ISFJ", p:90}, {t:"ISTJ", p:85}],
+        levels: {
+            0: { 
+                state: "亡命徒", 
+                desc: "未觉醒，Se-Fe 虚荣。鲁莽冲动，沉迷声色犬马。为了面子死撑，不仅毁了自己还拖累家人。无法忍受无聊，必须不断寻找刺激。", 
+                loopName:"Se-Fe 虚荣表演", loopDesc:"你跳过了逻辑判断（Ti），变成了一个为了博眼球而无底线的网红。你沉迷于感官刺激（Se）和他人的掌声（Fe），内心却空空如也。你像个演戏的小丑，为了面子而活，却丢了里子。", 
+                light:"惊人的爆发力。你无所畏惧，敢于挑战一切。", 
+                shadow:"毁灭性。你容易走向极端，自我毁灭。", 
+                rx:"停下来，思考三秒钟。刺激不是快乐，内心的平静才是。真正的勇敢是敢于面对平淡，而不是寻找死。", 
+                actions:[{t:"深呼吸",d:"冲动前数三下，强迫自己冷静。"}, {t:"沉淀心智",d:"强迫自己阅读，磨练耐心。"}] 
+            },
+            1: { 
+                state: "江湖混混", 
+                desc: "低阶状态。小聪明多，大智慧少。喜欢投机取巧，难建立长期信任。虽然能解决眼前问题，但总是制造更大麻烦。让人又爱又恨。", 
+                loopName:"Ni 末日恐慌", loopDesc:"天不怕地不怕的你，突然被对未来的莫名恐惧（Ni）击倒。你开始变得迷信，担心会有厄运降临，对人生的意义产生深刻的怀疑。你失去了往日的勇气，变得畏首畏尾。", 
+                light:"机智过人。你反应极快，能从任何困境中脱身。", 
+                shadow:"短视。你捡了芝麻丢了西瓜，因小失大。", 
+                rx:"制定一个一年期的计划。别只看今天，看看明年。信用是你最值钱的资产，别为了蝇头小利把它卖了。", 
+                actions:[{t:"强制储蓄",d:"延迟满足感，为未来做准备。"}, {t:"信守承诺",d:"说到做到，不打折，不找借口。"}] 
+            },
+            2: { 
+                state: "实干英雄", 
+                desc: "中阶觉醒。行动力爆表，遇事不慌。解决突发危机的最佳人选，极具领袖魅力。懂得利用规则而不是对抗规则。团队的破局者。", 
+                loopName:"Ti 逻辑回归", loopDesc:"你找回了逻辑的锚点（Ti）。你开始分析风险，制定策略，不再盲目冲动。你的冒险变成了经过计算的勇敢，你的行动有了深度，从‘亡命徒’变成了‘操盘手’。", 
+                light:"乱世英雄。你能打硬仗，是团队的开路先锋。", 
+                shadow:"粗心大意。你容易忽视细节，导致阴沟翻船。", 
+                rx:"学习关注细节。细节决定成败。找一个细心的搭档（如ISFJ）来弥补你的粗糙，听听他的建议。", 
+                actions:[{t:"事后复盘",d:"总结经验教训，不二过。"}, {t:"团队协作",d:"依靠团队的力量，而不是单打独斗。"}] 
+            },
+            3: { 
+                state: "传奇缔造者", 
+                desc: "高阶神性状态。将冒险精神转化为开创事业的动力。拥有现实扭曲力场，把不可能变成可能。活成了别人眼中的传奇。", 
+                loopName:"知行合一", loopDesc:"你明白了人生的真谛在于体验，也在于担当。你依然爱冒险，但你是为了保护重要的人而战。你是真正的乱世英雄，举重若轻，改写了时代的规则。", 
+                light:"时代的开拓者。你改写了规则，创造了历史。", 
+                shadow:"无。", 
+                rx:"带领更多人冒险，开创新的时代。你的勇气是人类的火炬，照亮了前行的路。", 
+                actions:[{t:"开创事业",d:"改变行业规则，做颠覆者。"}, {t:"激励演讲",d:"点燃他人的梦想，分享你的故事。"}] 
+            }
+        }
+    },
+    ESFP: {
+        hue: 50, color: "#f39c12",
+        quote: "你就是聚光灯，让平淡的日子闪闪发光。你是快乐的源泉。",
+        careers: ["演员/明星", "公关", "幼儿教师", "销售"],
+        soulmates: [{t:"ISTJ", p:95}, {t:"ISFJ", p:90}],
+        levels: {
+            0: { 
+                state: "戏精巨婴", 
+                desc: "未觉醒，Se-Te 控制。肤浅虚荣，无法忍受寂寞，折腾别人填补空虚。情绪失控，一旦不是焦点就发疯。沉迷享乐，内心荒芜。", 
+                loopName:"(Se-Te 享乐暴君", loopDesc:"你变得极度霸道，试图强行控制环境（Te）来满足你的享乐欲望（Se）。你听不进别人的感受，变成了一个暴躁的享乐主义暴君。你用物质填补空虚，却发现越填越空。", 
+                light:"极强的表现力。你是天生的焦点，无法被忽视。", 
+                shadow:"极度空虚。你的灵魂苍白，需要不断的刺激来维持。", 
+                rx:"学会独处，面对真实的自己。快乐不是来自外部，而是来自内心。别把别人当观众，把自己当主角。", 
+                actions:[{t:"戒断多巴胺",d:"断网一天，不娱乐，忍受无聊。"}, {t:"向内求索",d:"读书，写日记，寻找内心的安宁。"}] 
+            },
+            1: { 
+                state: "派对动物", 
+                desc: "低阶状态。追求快乐，逃避痛苦。虽然好玩，但很难托付重任。遇到困难就退缩，总想依赖别人。像长不大的孩子，不可靠。", 
+                loopName:"Ni 焦虑阴影", loopDesc:"快乐的你突然变得阴郁、多疑。劣势功能 Ni 让你觉得未来一片黑暗，总觉得有坏事要发生。你失去了活在当下的能力，陷入无尽的担忧，失去了眼里的光。", 
+                light:"开心果。你是气氛组担当，有你在就不冷场。", 
+                shadow:"不可靠。你逃避责任，让人失望。", 
+                rx:"承担一份具体的责任。成长的标志是负责任。证明你不仅有趣，还有用。做一个能扛事的人。", 
+                actions:[{t:"负责到底",d:"养个宠物或植物，照顾好它。"}, {t:"按时交付",d:"工作不拖延，展示你的专业度。"}] 
+            },
+            2: { 
+                state: "舞台王者", 
+                desc: "中阶觉醒。极强感染力，敏锐感知并照顾他人情绪。活在当下，热气腾腾。懂得用快乐感染和帮助别人，而不仅是取悦自己。", 
+                loopName:"Fi 真诚觉醒", loopDesc:"你开始停下来感受内心真实的喜怒哀乐（Fi）。你不再是为了表演而活，而是为了真实的自我而活。你的快乐不再浮夸，而是变得有质感、有温度、有感染力。", 
+                light:"魅力四射。你人见人爱，拥有极高的人气。", 
+                shadow:"缺乏深度。你可能流于表面，需要沉淀。", 
+                rx:"在快乐中注入意义。让你的表演不仅仅是娱乐，更是艺术。用你的影响力传播正能量，治愈他人。", 
+                actions:[{t:"提升审美",d:"学习一门艺术，提升内涵。"}, {t:"深层链接",d:"与人进行深度谈话，不只是闲聊。"}] 
+            },
+            3: { 
+                state: "人间太阳", 
+                desc: "高阶神性状态。快乐具有治愈力。不仅自己发光，还能照亮别人阴暗的角落。证明了快乐本身就是一种伟大的力量。你是凡间的奇迹。", 
+                loopName:"纯真年代", loopDesc:"你明白了每一个当下就是永恒。你用你的生命力点燃了周围的人，你不仅是派对的明星，更是灵魂的治愈者。你活成了光本身，温暖了所有靠近你的人。", 
+                light:"生命力。你能治愈一切阴霾，让枯木逢春。", 
+                shadow:"无。", 
+                rx:"将快乐变成一种力量，去温暖世界。你的笑容无价。继续发光吧，你是世界的太阳。", 
+                actions:[{t:"传递快乐",d:"举办公益演出，给需要的人带去欢笑。"}, {t:"温暖他人",d:"陪伴孤独的人，做他们的守护天使。"}] 
+            }
+        }
+    }
+};
+
+const App = {
+    state: { step:0, scores:{E:0,I:0,S:0,N:0,T:0,F:0,J:0,P:0}, totalScore:0, history:[] },
+// [新增] 兑换码逻辑
+    // 这里是你设置的正确兑换码，可以根据需要修改
+    validCodes: ['VIP666', 'SVIP888', 'TEST2026'], 
+
+    // 1. 跳转到输入页
+    goToGate() {
+        this.switchView('view-gate');
+    },
+
+    // 2. 验证兑换码
+    checkCode() {
+        const input = document.getElementById('access-code');
+        const code = input.value.trim().toUpperCase(); // 自动转大写，去除空格
+        const errorDiv = document.getElementById('gate-error');
+
+        if (this.validCodes.includes(code)) {
+            // 验证成功
+            errorDiv.style.display = 'none';
+            this.start(); // 进入答题
+        } else {
+            // 验证失败
+            errorDiv.style.display = 'block';
+            input.classList.add('shake'); // 触发抖动特效
+            // 500毫秒后移除抖动类，以便下次还能触发
+            setTimeout(() => input.classList.remove('shake'), 500);
+        }
+    },
+
+// [JS修改] 40道完整题目 (前20题测人格，后20题测阶位-4选项版)
+    questions: [
+        // --- 第一部分：人格维度检测 (1-20题，不计分，保持原样) ---
+        { t: "1. 经历了一周的高压工作，周五晚上你更倾向于？", opts: [{txt:"约朋友聚餐或探店，通过热闹来回血", k:"E"}, {txt:"独自在家看书或打游戏，切断外界联系", k:"I"}] },
+        { t: "2. 在陌生的社交场合（如行业酒会），你会？", opts: [{txt:"主动开启话题，乐于结识新朋友", k:"E"}, {txt:"待在角落观察，等待别人来搭话", k:"I"}] },
+        { t: "3. 遇到复杂问题需要梳理思路时，你习惯？", opts: [{txt:"找人讨论，在对话碰撞中理清逻辑", k:"E"}, {txt:"独自沉思，想清楚了再表达", k:"I"}] },
+        { t: "4. 你的手机社交软件动态通常是？", opts: [{txt:"更新频繁，乐于分享生活点滴", k:"E"}, {txt:"极少更新，注重个人隐私边界", k:"I"}] },
+        { t: "5. 你更喜欢哪种工作氛围？", opts: [{txt:"开放式工位，随时可以转身交流", k:"E"}, {txt:"独立办公室或安静角落，互不打扰", k:"I"}] },
+        { t: "6. 学习一项新技能时，你更关注？", opts: [{txt:"具体的操作步骤、参数和实用技巧", k:"S"}, {txt:"背后的底层原理、设计理念和未来趋势", k:"N"}] },
+        { t: "7. 朋友向你描述一个人，你更想听？", opts: [{txt:"他的长相、穿着、做了什么具体的事", k:"S"}, {txt:"他的气质、给人的感觉、潜在的性格", k:"N"}] },
+        { t: "8. 面对日复一日的重复性工作，你会？", opts: [{txt:"感到安稳，喜欢这种确定性和掌控感", k:"S"}, {txt:"感到厌烦，总想搞点新花样或寻找捷径", k:"N"}] },
+        { t: "9. 规划一次长途旅行，你倾向于？", opts: [{txt:"关注食宿细节、路线耗时、花费预算", k:"S"}, {txt:"关注旅行的主题、意义、可能遇到的奇遇", k:"N"}] },
+        { t: "10. 你更相信哪种依据？", opts: [{txt:"过往的经验和确凿的数据", k:"S"}, {txt:"当下的直觉和灵光一现", k:"N"}] },
+        { t: "11. 朋友找你倾诉情感危机，你的第一反应？", opts: [{txt:"分析问题症结，提供理性的解决方案", k:"T"}, {txt:"共情他的痛苦，给予安慰和陪伴", k:"F"}] },
+        { t: "12. 在团队中做决策时，你认为什么更重要？", opts: [{txt:"公平公正，效率优先，对事不对人", k:"T"}, {txt:"和谐融洽，照顾感受，关系优先", k:"F"}] },
+        { t: "13. 假如你是裁员执行者，你会？", opts: [{txt:"虽然难受但按规则办事，向对方说明利弊", k:"T"}, {txt:"极度纠结痛苦，担心对方的生活受到影响", k:"F"}] },
+        { t: "14. 评价一部电影好坏，你主要看？", opts: [{txt:"剧本逻辑是否严密，拍摄手法是否专业", k:"T"}, {txt:"情感是否打动人心，是否产生了共鸣", k:"F"}] },
+        { t: "15. 面对意见分歧，你的态度是？", opts: [{txt:"据理力争，真理越辩越明", k:"T"}, {txt:"求同存异，避免伤了和气", k:"F"}] },
+        { t: "16. 周末的安排，你通常？", opts: [{txt:"提前做计划，按时间表执行", k:"J"}, {txt:"睡醒再说，看心情随机行动", k:"P"}] },
+        { t: "17. 你的电脑桌面或衣柜通常是？", opts: [{txt:"分类清晰，井井有条，有强迫症倾向", k:"J"}, {txt:"比较凌乱，但自己知道东西在哪", k:"P"}] },
+        { t: "18. 工作中突然插入紧急任务，你会？", opts: [{txt:"感到焦虑烦躁，不喜欢打乱原有计划", k:"J"}, {txt:"快速适应变化，甚至觉得有点刺激", k:"P"}] },
+        { t: "19. 关于截止日期（DDL），你是？", opts: [{txt:"提前完成，预留缓冲时间", k:"J"}, {txt:"压线完成，DDL是第一生产力", k:"P"}] },
+        { t: "20. 你认为规则的存在是为了？", opts: [{txt:"被遵守，以保证秩序和效率", k:"J"}, {txt:"作为参考，必要时可以灵活打破", k:"P"}] },
+
+        // --- 第二部分：心智阶位评估 (21-40题，4梯度计分) ---
+        // 3分=沉睡，5分=挣扎，7分=掌控，10分=觉醒
+        
+        { t: "21. 当有人在这个测试结果出来前就断定它是“伪科学”时？", opts: [
+            {txt:"非常生气，觉得他无知，必须反驳他", v:3},
+            {txt:"心里不舒服，觉得被冒犯，但懒得争辩", v:5},
+            {txt:"平静，认为每个人认知不同，这是他的自由", v:7},
+            {txt:"好奇，想听听他为什么这么认为，也许有新视角", v:10}
+        ]},
+        { t: "22. 面对严重的失败（如项目搞砸、考试失利）？", opts: [
+            {txt:"崩溃，觉得“我完了”，全是外界环境的错", v:3},
+            {txt:"自责，陷入自我攻击，觉得自己能力不行", v:5},
+            {txt:"冷静复盘，分析原因，寻找止损和补救方案", v:7},
+            {txt:"接纳，视其为极其宝贵的反馈，从中提炼智慧", v:10}
+        ]},
+        { t: "23. 看到朋友圈里同龄人晒出的巨大成功？", opts: [
+            {txt:"嫉妒愤怒，觉得他只是运气好，甚至想拉黑", v:3},
+            {txt:"焦虑自卑，觉得自己太失败了，陷入内耗", v:5},
+            {txt:"客观欣赏，点赞祝福，关注自己的节奏", v:7},
+            {txt:"随喜赞叹，思考他做对了什么，转化为自己的养分", v:10}
+        ]},
+        { t: "24. 在亲密关系中，当对方没有满足你的期待时？", opts: [
+            {txt:"大吵大闹，指责对方“你不爱我了”", v:3},
+            {txt:"生闷气、冷战，等着对方来猜我的心思", v:5},
+            {txt:"平静沟通，直接表达我的需求和感受", v:7},
+            {txt:"向内观察，觉察自己为何会有这个期待，自己满足自己", v:10}
+        ]},
+        { t: "25. 对于“完美”这件事，你的真实态度？", opts: [
+            {txt:"要么不做，要做就得完美，否则就是垃圾", v:3},
+            {txt:"总担心做不好，导致迟迟不敢开始（拖延）", v:5},
+            {txt:"先完成再完美，接受过程中的小瑕疵", v:7},
+            {txt:"享受“缺憾美”，认为真实和生命力比完美更重要", v:10}
+        ]},
+        { t: "26. 遇到堵车、排队被插队等令人生气的小事？", opts: [
+            {txt:"路怒症爆发，破口大骂，心情坏一整天", v:3},
+            {txt:"忍着不发作，但心里憋着一股火", v:5},
+            {txt:"深呼吸，听听音乐，转移注意力不被影响", v:7},
+            {txt:"一笑置之，意识到这是练习耐心的好机会", v:10}
+        ]},
+        { t: "27. 你如何看待自己的缺点（如懒惰、敏感）？", opts: [
+            {txt:"极力否认，谁敢提我就跟谁急", v:3},
+            {txt:"感到羞耻，拼命想要改掉，改不掉就痛苦", v:5},
+            {txt:"承认我有这些缺点，并通过发挥优势来弥补", v:7},
+            {txt:"接纳它们是“特性”而非“缺点”，在合适场景下转化它", v:10}
+        ]},
+        { t: "28. 当你需要向别人求助时？", opts: [
+            {txt:"绝不开口，觉得求助就是承认自己无能", v:3},
+            {txt:"很难开口，怕被拒绝，怕欠人情", v:5},
+            {txt:"根据需求理性求助，并承诺给予回报", v:7},
+            {txt:"坦然开口，认为互助是人际流动的自然状态", v:10}
+        ]},
+        { t: "29. 面对权威（如老板、长辈）的不合理要求？", opts: [
+            {txt:"当面不敢说，背后疯狂抱怨吐槽", v:3},
+            {txt:"委屈顺从，牺牲自己的利益来讨好", v:5},
+            {txt:"礼貌拒绝，说明理由，维护自己的边界", v:7},
+            {txt:"向上管理，理解对方诉求，提出共赢的替代方案", v:10}
+        ]},
+        { t: "30. 你目前的人生驱动力主要来自于？", opts: [
+            {txt:"恐惧：怕穷、怕输、怕被别人看不起", v:3},
+            {txt:"责任：为了家人、为了房贷，不得不做", v:5},
+            {txt:"成就：想证明自己，想获得世俗的成功", v:7},
+            {txt:"创造：纯粹的热爱，想体验生命，想利他", v:10}
+        ]},
+        { t: "31. 当别人给你提出负面反馈或建议时？", opts: [
+            {txt:"瞬间炸毛，觉得他在针对我，反唇相讥", v:3},
+            {txt:"表面接受，心里难受，觉得我很差劲", v:5},
+            {txt:"理性筛选，有用的听，没用的忽略", v:7},
+            {txt:"感恩视角，把“批评”看作“免费的教练指导”", v:10}
+        ]},
+        { t: "32. 你经常会陷入“反刍”状态吗（反复回忆过去的错误）？", opts: [
+            {txt:"经常，深夜里越想越后悔，想扇自己", v:3},
+            {txt:"偶尔，会因为想起尴尬往事而在这几天心情低落", v:5},
+            {txt:"有，但能意识到这没用，强制自己转移注意力", v:7},
+            {txt:"极少，过去已死，我只关注当下的行动", v:10}
+        ]},
+        { t: "33. 面对未来的“不确定性”，你？", opts: [
+            {txt:"极度焦虑，拼命想抓住确定的东西，抗拒变化", v:3},
+            {txt:"担忧，总是预设最坏的结果", v:5},
+            {txt:"做好B计划，尽人事听天命", v:7},
+            {txt:"兴奋，拥抱不确定性，认为那是可能性的来源", v:10}
+        ]},
+        { t: "34. 你对“成功”的定义是？", opts: [
+            {txt:"必须要赢过别人，把别人踩在脚下", v:3},
+            {txt:"有钱有权，让别人羡慕我", v:5},
+            {txt:"实现了自己的目标，家庭事业平衡", v:7},
+            {txt:"活出了真实的自己，内心丰盈且自洽", v:10}
+        ]},
+        { t: "35. 假如你被误解了，你会？", opts: [
+            {txt:"情绪失控，拼命解释，一定要自证清白", v:3},
+            {txt:"委屈难过，觉得全世界都对不起我", v:5},
+            {txt:"解释一次，如果对方不信就算了", v:7},
+            {txt:"无所谓，这一刻的误解不影响我是谁", v:10}
+        ]},
+        { t: "36. 你在做决定时，多大程度上依赖外界评价？", opts: [
+            {txt:"完全依赖，别人说不好我就不敢做", v:3},
+            {txt:"很大，总怕显得特立独行被排挤", v:5},
+            {txt:"参考为主，但最终决定权在自己", v:7},
+            {txt:"很小，遵从内心指引，虽千万人吾往矣", v:10}
+        ]},
+        { t: "37. 你如何看待“孤独”？", opts: [
+            {txt:"可怕的，必须时刻刷手机或找人填补空白", v:3},
+            {txt:"无聊的，不知道一个人该干什么", v:5},
+            {txt:"可以忍受，利用这段时间休息", v:7},
+            {txt:"享受的，那是与自我深度链接的绝佳时刻", v:10}
+        ]},
+        { t: "38. 你对他人的痛苦？", opts: [
+            {txt:"麻木，甚至觉得他们是自作自受", v:3},
+            {txt:"不知所措，怕被负能量传染，想逃离", v:5},
+            {txt:"同情，愿意提供物质或建议上的帮助", v:7},
+            {txt:"慈悲，能承接住对方的情绪，给予精神支持", v:10}
+        ]},
+        { t: "39. 面对比你优秀的人，你的心态是？", opts: [
+            {txt:"挑他的刺，证明他其实没那么好，平衡心理", v:3},
+            {txt:"自惭形秽，觉得自己这辈子赶不上了", v:5},
+            {txt:"良性竞争，把他当做追赶的目标", v:7},
+            {txt:"深度学习，研究他的思维模型，复制他的成功", v:10}
+        ]},
+        { t: "40. 你认为人生的意义在于？", opts: [
+            {txt:"人生没意义，活着就是受罪", v:3},
+            {txt:"比别人过得好，拥有更多的资源", v:5},
+            {txt:"承担责任，照顾好家人，对社会有贡献", v:7},
+            {txt:"借假修真，体验生命，觉醒灵魂", v:10}
+        ]}
+    ],
+
+    start() {
+        this.state.step = 0; this.state.scores = {E:0,I:0,S:0,N:0,T:0,F:0,J:0,P:0};
+        this.state.totalScore = 40; this.state.history = [];
+        this.switchView('view-quiz'); this.renderQ();
+    },
+
+    renderQ() {
+        const q = this.questions[this.state.step];
+        document.getElementById('q-curr').innerText = this.state.step + 1;
+        document.getElementById('q-total').innerText = this.questions.length;
+        document.getElementById('p-bar').style.width = `${((this.state.step+1)/this.questions.length)*100}%`;
+        document.getElementById('q-text').innerText = q.t;
+        
+        document.getElementById('btn-prev').style.display = this.state.step > 0 ? 'inline-block' : 'none';
+        const box = document.getElementById('opts-box'); box.innerHTML = '';
+        q.opts.forEach(o => {
+            const btn = document.createElement('div'); btn.className = 'opt-btn'; btn.innerText = o.txt;
+            btn.onclick = () => { btn.classList.add('active'); setTimeout(() => this.handle(o), 200); };
+            box.appendChild(btn);
+        });
+    },
+
+   handle(o) {
+        // --- [修复核心]：只存必要数据，防止俄罗斯套娃导致的内存爆炸 ---
+        this.state.history.push({
+            step: this.state.step,
+            scores: JSON.parse(JSON.stringify(this.state.scores)), // 只拷贝分数对象
+            totalScore: this.state.totalScore
+        });
+
+        // 计分逻辑
+        if(o.k) this.state.scores[o.k]++; 
+        if(o.v) this.state.totalScore += o.v;
+        
+        // 步进
+        this.state.step++;
+        if(this.state.step < this.questions.length) {
+            this.renderQ(); 
+        } else {
+            this.calc();
+        }
+    },
+
+prevQ() {
+        if(this.state.step > 0) {
+            const prev = this.state.history.pop();
+            // 恢复数据
+            this.state.step = prev.step;
+            this.state.scores = prev.scores;
+            this.state.totalScore = prev.totalScore;
+            this.renderQ();
+        }
+    },
+
+calc() {
+        this.switchView('view-loading');
+        setTimeout(() => {
+            const s = this.state.scores;
+            // 1. 计算核心人格类型 (4个字母)
+            const type = (s.E >= s.I ? 'E' : 'I') + 
+                         (s.S >= s.N ? 'S' : 'N') + 
+                         (s.T >= s.F ? 'T' : 'F') + 
+                         (s.J >= s.P ? 'J' : 'P');
+            
+            // 2. 直接匹配数据库 (如果数据库还没录入该类型，兜底到 INFP，防止报错)
+            let group = type;
+            if(!Database[group]) {
+                console.warn("Type not found in DB:", group);
+                group = "INFP"; 
+            }
+
+            this.renderRes(type, group, this.state.totalScore);
+            this.switchView('view-result');
+        }, 1500);
+    },
+
+renderRes(type, groupKey, score) {
+        const db = Database[groupKey];
+        
+        // [JS修改] 200分制逻辑修正：以选项均值为中心分布
+        // Min=60, Max=200
+        let levelIdx=0, levelName="未觉醒";
+        
+        // 60-79: 未觉醒 (沉睡区，得分极低)
+        if(score < 80) { 
+            levelIdx=0; levelName="未觉醒"; 
+        } 
+        // 80-119: 低阶 (以100分为中心，包含挣扎与初步觉察)
+        else if(score < 120) { 
+            levelIdx=1; levelName="低阶"; 
+        } 
+        // 120-159: 中阶 (以140分为中心，包含掌控与稳定)
+        else if(score < 160) { 
+            levelIdx=2; levelName="中阶"; 
+        } 
+        // 160-200: 高阶 (觉醒区，接近神性)
+        else { 
+            levelIdx=3; levelName="高阶"; 
+        }
+
+        // 获取内容 (现在数据库有 key 1, 不会出错了)
+        const content = db.levels[levelIdx] || db.levels[0];
+
+        // 渲染UI
+        document.documentElement.style.setProperty('--accent', db.color);
+        document.getElementById('res-bg').style.background = db.color;
+        document.getElementById('res-score').innerText = score;
+        document.getElementById('res-type').innerText = type;
+        document.getElementById('res-level').innerText = levelName;
+        // --- [开始替换] 仪表盘控制逻辑 ---
+        
+        // 1. 先把 4 个格子全部重置为“暗色”
+        for(let i=0; i<4; i++) {
+            const seg = document.getElementById(`seg-${i}`);
+            if(seg) seg.className = "gauge-seg";
+        }
+
+        // 2. 根据当前段位 (levelIdx)，点亮对应的格子
+        // levelIdx 是上面算出来的 (0=未觉醒, 1=低阶, 2=中阶, 3=高阶)
+        const activeSeg = document.getElementById(`seg-${levelIdx}`);
+        if(activeSeg) activeSeg.className = "gauge-seg active";
+
+        // --- [替换结束] ---
+
+        document.getElementById('res-quote').innerText = `“${db.quote}”`;
+
+        document.getElementById('diag-badge').innerText = content.state;
+        document.getElementById('diag-badge').style.background = db.color;
+        document.getElementById('diag-card-border').style.borderLeftColor = db.color;
+        document.getElementById('diag-text').innerHTML = content.desc;
+        document.getElementById('loop-title').innerText = content.loopName;
+        document.getElementById('loop-title').style.color = db.color;
+        document.getElementById('loop-text').innerText = content.loopDesc;
+
+        // 雷达图
+        const dimScores = [88, 92, 75, 80, 85].map(v => Math.min(100, Math.floor(v * (score/150))));
+        this.drawRadar(db.color, dimScores);
+        this.renderStats(dimScores, db.color);
+        document.getElementById('radar-comment').innerHTML = `你的 <b>情绪稳定</b> 维度相对薄弱，建议重点提升。`;
+
+        document.getElementById('txt-light').innerHTML = content.light;
+        document.getElementById('txt-shadow').innerHTML = content.shadow;
+        document.getElementById('txt-rx').innerHTML = content.rx;
+
+        document.getElementById('career-box').innerHTML = db.careers.map(c=>`<div style="background:#F2F2F7;padding:6px 12px;border-radius:8px;font-size:12px;">${c}</div>`).join('');
+        document.getElementById('soulmate-box').innerHTML = db.soulmates.map(sm=>`
+            <div class="sm-item">
+                <div class="sm-info"><span>${sm.t}</span><span style="color:${db.color}">${sm.p}%</span></div>
+                <div class="sm-bar"><div class="sm-fill" style="width:${sm.p}%"></div></div>
+            </div>`).join('');
+
+  // --- [修复] 进化清单渲染 (结构优化) ---
+        document.getElementById('action-box').innerHTML = content.actions.map((act, i) => `
+            <div class="act-item">
+                <div class="act-idx" style="color:${db.color}">${i + 1}</div>
+                <div class="act-content">
+                    <h4>${act.t}</h4>
+                    <p>${act.d}</p>
+                </div>
+            </div>`).join('');
+    },
+
+    renderStats(scores, color) {
+        const labels = ["理性决策","自我接纳","情绪稳定","社会适应","人生格局"];
+        document.getElementById('stat-list').innerHTML = scores.map((s, i) => `
+            <div class="stat-row">
+                <div class="stat-name">${labels[i]}</div>
+                <div class="stat-bar"><div class="stat-fill" style="width:${s}%; background:${color}"></div></div>
+                <div class="stat-num" style="color:${color}">${s}</div>
+            </div>`).join('');
+    },
+
+    drawRadar(color, scores) {
+        const cvs = document.getElementById('radarCanvas'); const ctx = cvs.getContext('2d');
+        const w=260, h=260; cvs.width=w*2; cvs.height=h*2; ctx.scale(2,2);
+        const cx=w/2, cy=h/2, r=80; ctx.clearRect(0,0,w,h);
+        
+        ctx.strokeStyle="#E0E0E0"; ctx.lineWidth=1;
+        for(let j=1; j<=5; j++) { ctx.beginPath(); for(let i=0; i<5; i++) { const ang=(Math.PI*2/5)*i-Math.PI/2; const rad=r*(j/5); ctx[i==0?'moveTo':'lineTo'](cx+Math.cos(ang)*rad, cy+Math.sin(ang)*rad); } ctx.closePath(); ctx.stroke(); }
+        
+        ctx.beginPath();
+        for(let i=0; i<5; i++) { const ang=(Math.PI*2/5)*i-Math.PI/2; const rad=r*(scores[i]/100); ctx[i==0?'moveTo':'lineTo'](cx+Math.cos(ang)*rad, cy+Math.sin(ang)*rad); }
+        ctx.closePath();
+        ctx.fillStyle=color+"33"; ctx.fill(); 
+        ctx.strokeStyle=color; ctx.lineWidth=2; ctx.stroke();
+
+        const labels=["理性决策","自我接纳","情绪稳定","社会适应","人生格局"]; ctx.font="bold 11px sans-serif"; ctx.fillStyle="#999"; ctx.textAlign="center";
+        labels.forEach((t,i)=>{ const ang=(Math.PI*2/5)*i-Math.PI/2; const rad=r+20; ctx.fillText(t,cx+Math.cos(ang)*rad,cy+Math.sin(ang)*rad+4); });
+    },
+
+    genPoster() {
+        document.querySelector('.result-footer').style.display = 'none';
+        html2canvas(document.getElementById('capture-area'), {scale:2, useCORS:true}).then(canvas => {
+            document.getElementById('share-img').src = canvas.toDataURL();
+            document.getElementById('share-overlay').style.display = 'flex';
+            document.querySelector('.result-footer').style.display = 'flex';
+        });
+    },
+
+    switchView(id) {
+        document.querySelectorAll('.view').forEach(e => e.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+        window.scrollTo(0,0);
+    }
+};
+
+
+
+</script>
+</body>
+</html>
